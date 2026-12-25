@@ -1,0 +1,293 @@
+<style>
+div {
+  -webkit-user-drag: none;
+  -khtml-user-drag: none;
+  -moz-user-drag: none;
+  -o-user-drag: none;
+  user-drag: none; 
+  -webkit-user-select: none;
+  -khtml-user-select: none;
+  -moz-user-select: none;
+  -o-user-select: none;
+  user-select: none;
+}
+
+
+
+#optionsmain{border:2px solid; position:absolute;padding:3px}
+
+button{font-family:mono;border:1px solid black;background:#fff;cursor:pointer;margin:1px;padding:2px;line-height:1;}
+button:hover{background:#eee}
+select{font-family:mono;border:1px solid black;background:#eee;margin:0px;line-height:1;}
+select:hover{background:#fff}
+
+.editpixel{overflow:hidden;text-align:center}
+.editpixel:hover::before{content:"+";}
+.palettepixel{overflow:hidden;text-align:center}
+.palettepixel:hover::before{content:"+";}
+
+#debug{position:fixed;left:0px;bottom:0px;background:#fff;border:2px #222 solid; color:#500; padding:5px;font-size:12px;font-family:normal;line-height:1}
+#debug::before{content:'DEBUG: '}
+</style>
+
+<body style="background:#ddd;color:#111;font-family:mono;" onmousedown="mouseisdown=true;" onmouseup="mouseisdown=false;" id = "test">
+<div id="debug"></div>
+      <canvas id = "mycanvas" ></canvas>
+<br><br><br><br>
+
+<div id='optionsMain'>
+	<select id='demosprite'>
+		<option value='pinkbox'>pink box</option>
+		<option value='angryduckman'>angry duckman</option>
+		<option value='test2'>pink skull</option>
+		<option value='test3'>cool shroom</option>
+		<option value='test4'>sleepyGnome</option>
+		<option value='test5'>computer</option>
+	</select>
+	<button onclick="demosprite()">load</button>
+<button onclick="makeeditor()">edit sprite</button><br>
+<input id='sprite' value=''></input><br><br>
+display: 
+<select id="pxsize">
+	<option value="4">4px</option>
+	<option value="3">3px</option>
+	<option value="2">2px</option>
+	<option value="1">1px</option>	
+	<option value="8">8px</option>	
+</select>
+<select id="pxmode">
+	<option value="single">single</option>
+	<option value="tiled">tiled</option>
+</select>
+</div>
+	<br><br><br><br><br><br><br><br>
+	extras:<br><br>
+	<button onclick="darkmode()">dark mode</button>
+
+</div>
+
+<div id="editor" style='border:2px solid black;visibility:hidden;position:absolute;left:600;top:10;height:420px;width:420px;'>
+	<div id="preview" style="position:absolute;border: #aa0 solid 2px;width:180px"></div>
+	<div style="position:absolute;right:0px;border:1px #000 solid;padding:3px">
+	Palette: <span id='currentpalette' style='text-decoration:underline;'></span><br>
+	<select id='paletteoption'>
+		<option value='0'>pal_rp1</option>
+		<option value='1'>grayscale</option>
+		<option value='2'>pink & blue</option>
+		<option value='3'>test3</option>
+	</select> <br>
+	color: <div id="colorselect" style="display:inline-block;">
+	<br><br>	
+	</div>
+	</div>
+<br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><button onclick="update_editor()">force update</button> (if sprite doesn't match)<br></div>
+</body></html>
+
+
+
+
+
+
+<script type = "text/javascript">
+currentpalette = document.getElementById('currentpalette'); 
+
+// everyone loves debug messages
+var debugmsg = document.getElementById('debug');
+
+// demo objects
+pinkbox = '8888888888888888888811111111111188813333333333118813333333333191813333333333199113333333333199911111111111199991122222222219999112222222221999911222222222199991122222222219999112222222221999911222222222199918122222222219918812222222221918881111111111118888,0';
+angryduckman = '8811188888811188814181111118141888141777777141888881717777171888888102177120188888170201102071888817777777777188817177444477171810101404404101011444177117714441144401444410444181111111111111188817144444417188888111111111188888144418814441888811111881111188,0';
+test2 = '8881111111111888881223333222218881233000000332188132330000332318133222333322232113311123321113211232111331112321123321133112332112303333333303211230003113000321813303111130321881233333333322188813131313131188881212131312118888811212121218888888111111118888,0';
+test3 = '88888881111188888888811999391888888119339999918881133999339933181999992999939991193322233299292181222211112221188811114444111888888881443018888888888144031888888878814030187888887871430341788888871030304177878787144304411778777771111117778888877777777788888888888888888888,0';
+test4 = '88888881111888888888111252211188888122522252221888125222522252218152225222521121881111111111881181323232323188814122222222224818810033033001817188100000001888188811003001188888811811111811888810018888810018888119999999118888888144144188888888111111111888888888888888888888,3';
+test5 = '88881111111111188881666666661618888165222256131888816255550616188881625555061318888165000006131888816666666613188881111111111111888149443433316188111111111116618150555525251361815552222222133181111111111133111676767676761118166666666666188811111111111118888888888888888888,3';
+
+// default palettes
+var pal_rp1 = ["#eee","#111","#f0f","#faf","#fc0","#00f","#0af","#090","#0000","#f00","pal_rp1"];
+var grayscale = ["#fff","#111","#ddd","#ccc","#aaa","#999","#777","#666","#0000","#555","grayscale"];
+var pinkblue = ["#f0f","#111","#f05","#905","#707","#50f","#00f","#0ff","#0000","#000","pink&blue"];
+var p_test3 = ["#ff0","#111","#7b0","#a07","#c80","#0f0","#999","#e71","#0000","#05F","p_test3"];
+var palettes = [pal_rp1, grayscale, pinkblue, p_test3]
+
+// initialize stuff
+var loadpalette = '';
+var selected_palette = pal_rp1;
+var selectedcolor = "#111";
+var mouseisdown=false; // its so stupid i have to do this smh...
+
+// luxurious function to update the editpixels
+function update_editor(){
+pp = document.getElementsByClassName('palettepixel');
+var spritearray = document.getElementById('sprite').value.split('');
+for(i=0;i<256;i++){	document.getElementsByClassName('editpixel')[i].style.background = selected_palette[spritearray[i]];}
+for(i=0;i<pp.length;i++){document.getElementsByClassName('palettepixel')[i].style.background = selected_palette[i];}
+	}
+
+// if a new palette is selected, update stuff
+document.getElementById('paletteoption').addEventListener('change',function(){
+selected_palette = palettes[document.getElementById('paletteoption').value]; update_editor(); selectedcolor=selected_palette[0];
+debugmsg.innerHTML = "changed palette to "+selected_palette[10]+"<br>for safety, color is set to <u>"+selected_palette[0]+"</u>, thanks! :)"; 
+currentpalette.innerHTML = selected_palette[10];})
+
+// for loading sprites
+function demosprite(){
+	
+	if(document.getElementById('demosprite').value=='pinkbox'){document.getElementById('sprite').value = pinkbox;selected_palette = palettes[pinkbox.split(',')[1]];}
+	else if(document.getElementById('demosprite').value=='angryduckman'){document.getElementById('sprite').value = angryduckman;selected_palette = palettes[angryduckman.split(',')[1]];}
+	else if(document.getElementById('demosprite').value=='test2'){document.getElementById('sprite').value = test2;selected_palette = palettes[test2.split(',')[1]];}
+	else if(document.getElementById('demosprite').value=='test3'){document.getElementById('sprite').value = test3;selected_palette = palettes[test3.split(',')[1]];}
+	else if(document.getElementById('demosprite').value=='test4'){document.getElementById('sprite').value = test4;selected_palette = palettes[test4.split(',')[1]];}
+	else if(document.getElementById('demosprite').value=='test5'){document.getElementById('sprite').value = test5;selected_palette = palettes[test5.split(',')[1]];}
+	update_editor();
+	}
+
+// isn't this gui incredibly nuanced?
+function darkmode(){document.body.style.background = "#444"; document.body.style.color="#ffa";}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+const canvas = document.getElementById('mycanvas'); 
+const ctx = canvas.getContext('2d');
+
+var row = 0;
+var column = 0;
+
+// function that doesn't work :(
+function drawSprite(c, object, xoffs, yoffs, sz, palette){
+	for(i=0;i<256;i++){
+		column = i%16;
+		if(column==0){row++}
+		c.fillStyle = palette[ object.split('')[i] ]; 
+		c.fillRect(column*sz+xoffs*sz, row*pxsz+yoffs*sz, sz, sz); 
+	} 
+	
+ row = 0;
+ column = 0;
+}
+
+// the actual drawing stuff is stupid simple, just a main()-type loop.
+setInterval( function drawScreen() {
+	if (canvas.getContext) {
+	ctx.clearRect(00, 00, 500, 500); 
+	object1 = document.getElementById("sprite").value; //sprite string
+	pxsz = document.getElementById('pxsize').value;
+	mode = document.getElementById('pxmode');
+	
+	if(mode.value=='single'){ drawSprite(ctx, object1, 0, 0, pxsz, selected_palette); }
+	
+	else if(mode.value=='tiled'){
+		var trow=0;
+		for(t=0;t<16;t++){
+			if((t)%4==0){trow+=16}
+			drawSprite(ctx, object1, (t*16)%64, trow-16, pxsz, selected_palette);
+		}
+	}
+
+}else {alert('You need Safari or Firefox 1.5+ to see this demo.');}},50)
+
+
+
+
+
+
+
+
+
+
+
+
+function returnfalse(){return false;}
+
+function checkindex(color){ return color == selectedcolor}
+
+function editpixel(){ 
+	if(mouseisdown==true){
+	this.style.background=selectedcolor; 
+	debugmsg.innerHTML = 'you set <u>pixel:' + this.id + "</u> to <u>color:"+selectedcolor+'</u> from <u>palette:'+selected_palette[10]+'</u><br>attempt to insert <u>value:'+selected_palette.findIndex(checkindex,selectedcolor) + "</u> to sprite demo"; 
+	spritearr = document.getElementById('sprite').value.split('');
+	spritearr[this.id] = selected_palette.findIndex(checkindex,selectedcolor);
+	
+	newspritearr = spritearr.join('');
+	document.getElementById('sprite').value = newspritearr;
+}
+	}
+
+function selectcolor(){ selectedcolor = selected_palette[this.id]; debugmsg.innerHTML = 'you selected <u>color:' + this.id + "</u> from <u>palette:" + selected_palette[10]+"</u>"; }
+
+
+
+
+
+
+
+
+
+
+
+function makeeditor(){
+	pxsz = 11;
+	var row=0;
+	var editorx = 0;
+	var editory = 0;
+
+// only generate divs if not visible
+if(document.getElementById('editor').style.visibility!='visible'){
+	document.getElementById('editor').style.visibility= 'visible';
+	// make preview out of divs
+	for(i=0;i<256;i++){
+		column = i%16;
+		if(column==0){row++}
+		let pixeldiv = document.createElement('div');
+		pixeldiv.style.background = pal_rp1[ object1.split('')[i] ];
+		pixeldiv.style.display = "inline-block";
+		pixeldiv.style.height = pxsz+"px";
+		pixeldiv.style.width = pxsz+"px"; 
+		pixeldiv.className = "editpixel";
+		pixeldiv.id = i;
+		pixeldiv.draggable = 'false';
+		pixeldiv.onmousedown = returnfalse;
+		pixeldiv.onmouseover = editpixel;
+		document.getElementById("preview").appendChild(pixeldiv);
+		}
+	// make palette tool
+	for(i=0;i<selected_palette.length-1;i++){
+		let palettediv = document.createElement('div');	
+		palettediv.style.background = selected_palette[i];
+		palettediv.style.display = "inline-block";
+		palettediv.style.height = pxsz+4+"px";
+		palettediv.style.width = pxsz+4+"px"; 
+		palettediv.className = "palettepixel"; 
+		palettediv.draggable = 'false';
+		palettediv.id = i;
+		palettediv.onclick = selectcolor;
+		document.getElementById('colorselect').appendChild(palettediv);
+	}}
+else{ //put a function here to update the editor's divs i guess
+	}
+}
+
+
+
+
+
+
+
+
+
+
+
+</script>
+
+
+

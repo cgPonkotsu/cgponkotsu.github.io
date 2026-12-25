@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>cgdptool</title><link rel="stylesheet" href="cg.css"></head>
+<body>
+<header>
+ <b class="logo">cgdptool</b> <span id="pname"></span>
+ <button id="view" class="btn" title="sidebar: minecraft folders or your buckets">view: folders</button>
+ <label class="btn">folder<input id="fdir" type="file" webkitdirectory hidden></label>
+ <label class="btn">zip<input id="fzip" type="file" accept=".zip" hidden></label>
+ <button id="exp" class="btn">export zip</button>
+ <span class="sp"></span>
+ <button id="nuke" class="btn" title="unwrap every add 0 / mul 1 / sub 0 / div 1 in the pack. labelled ones stay. ctrl+z undoes">☢ nuke no-ops</button>
+ <button id="foldall" class="btn">fold all</button>
+ <button id="t-code" class="btn">code</button><button id="t-note" class="btn">note</button><button id="t-links" class="btn">links</button><button id="t-bk" class="btn">buckets</button>
+</header>
+<nav id="side"></nav>
+<main><div id="fname"></div><div id="ed"></div></main>
+
+<div class="pane" id="code" style="left:62%;top:60px;width:36%;height:45%"><div class="bar">code<b class="x">×</b></div><textarea spellcheck="false"></textarea></div>
+<div class="pane" id="note" style="left:62%;top:52%;width:36%;height:22%"><div class="bar">note (.md beside the file)<b class="x">×</b></div><textarea placeholder="no note yet. type to make one"></textarea></div>
+<div class="pane" id="links" style="left:62%;top:76%;width:36%;height:22%"><div class="bar">links<b class="x">×</b></div><div class="body"></div></div>
+
+<div class="pane" id="bk" style="left:30%;top:60px;width:30%;height:50%"><div class="bar">buckets<b class="x">×</b></div><div class="body"></div></div>
+
+<script src="core.js"></script><script src="pack.js"></script><script src="schema.js"></script><script src="ui.js"></script>
+</body></html>

@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>CGDPS // BENCH v2 (MC 26.3)</title>
+<script>
+/* any script error or missing file shows up in a red box on the page, so you never have to open the console */
+(function(){var b;function show(t){if(!b){b=document.createElement('pre');b.id='err';b.style.cssText='position:fixed;z-index:99;left:14px;right:14px;top:60px;max-height:40vh;overflow:auto;margin:0;padding:8px 10px;background:#300;color:#fdd;border:2px solid #f55;font:12px monospace;user-select:text;white-space:pre-wrap';document.body.appendChild(b)}b.textContent+=t+'\n'}
+addEventListener('error',function(e){var t=e.target;if(t&&(t.src||t.href))show('FAILED TO LOAD: '+(t.src||t.href));else show('ERROR: '+e.message+'  @ '+String(e.filename).split('/').pop()+':'+e.lineno)},true);
+addEventListener('unhandledrejection',function(e){show('PROMISE: '+e.reason)})})()
+</script>
+<style>
+/* ---------- BENCH + HUD + PARTS BIN ---------- */
+:root{--bg:#181b19;--dot:#2a2f29}
+*{box-sizing:border-box;margin:0;padding:0;user-select:none}
+body{background:radial-gradient(var(--dot) 1.2px,#0000 1.8px) 0 0/40px 40px,var(--bg);color:#d8dcc8;font:16px "Courier New",Courier,monospace;overflow:hidden;width:100vw;height:100vh}
+#cv,#cv2{position:fixed;inset:0;width:100%;height:100%;z-index:25;pointer-events:none}
+#cv2{z-index:45} /* cables of the node you are holding: ghosted, drawn above it */
+#hud,#bin{position:fixed;z-index:60;background:#141715;border:1px solid #3f463e;color:#8e9684;font-size:11px;letter-spacing:.05em;box-shadow:0 3px 0 #090a09}
+#hud{top:12px;left:14px;padding:7px 11px;pointer-events:none}
+#hud b{color:#e2b857}
+#bin{left:14px;right:14px;bottom:12px;padding:6px 8px;max-height:30vh;overflow:auto}
+#bin .bt1,#bin .bt2{display:flex;flex-wrap:wrap;align-items:center;gap:3px 4px}
+#bin .bt2{margin-top:5px;border-top:1px solid #3f463e;padding-top:5px}
+#bin button[hidden]{display:none}
+#bin button.on{background:#e2b857;color:#141715}
+#bin input{font:inherit;background:#0d120f;color:#6fe39c;border:1px solid #3f463e;padding:1px 5px;width:11em;margin:0 8px 0 12px;user-select:text}
+#bin u{text-decoration:none;color:#e2b857;margin:0 2px 0 12px}
+#bin u:first-child{margin-left:0}
+#bin button{font:inherit;color:#d8dcc8;background:#222823;border:1px solid #3f463e;padding:1px 5px;cursor:pointer}
+#bin button:hover{background:#3a423a;color:#e2b857}
+
+/* calibrator (right/middle-click a knob, or dblclick its LCD) */
+#cal{position:fixed;z-index:80;background:linear-gradient(#3a3d38,#1f221d);border:3px ridge #6b6f66;padding:.5em .7em .7em;box-shadow:0 .6em 1.4em #000c;color:#b9beab;font-size:11px;--on:#6fe39c;--off:#0f2218}
+#cal h6{font:inherit;letter-spacing:.15em;color:#e2b857;margin-bottom:.5em;display:flex;justify-content:space-between;gap:1.5em}
+#cal .win{display:flex;align-items:flex-end;gap:4px;background:#050a07;border:3px inset #3f463e;padding:.6em .7em}
+#cal .dg{width:1.9em;height:3.4em;cursor:ns-resize;border-radius:2px;outline:1px solid transparent}
+#cal .dg.act{outline-color:#6fe39c66}
+#cal .dg rect{fill:var(--off)}
+#cal .dg rect.on{fill:var(--on);filter:drop-shadow(0 0 2px var(--on))}
+#cal .dp{width:.5em;height:.5em;border-radius:50%;background:var(--on);margin:0 1px .4em}
+#cal .bt{display:flex;gap:.5em;justify-content:flex-end;margin-top:.6em}
+#cal button{font:inherit;color:#d8dcc8;background:#2a2e29;border:2px outset #555;padding:1px 10px;cursor:pointer}
+
+</style>
+<style>
+/* ---------- JACKS (type colours: edit here, cables follow) ---------- */
+.jack{width:1.25em;height:1.25em;cursor:crosshair;border-radius:50%;background:var(--jack-color,#676);border:1px ridge #111;box-shadow:inset 0 0 0 2px #000a;flex-shrink:0}
+.jack[data-t=d]{--jack-color:#c94a38} /* density function */
+.jack[data-t=f]{--jack-color:#e2b857} /* float / voltage  */
+.jack[data-t=s]{--jack-color:#4d948a} /* spline           */
+.jack[data-t=p]{--jack-color:#3f7f95} /* spline point     */
+.jack[data-t=i]{--jack-color:#6fe39c} /* id / string      */
+.jack[data-t=n]{--jack-color:#9a7fd0} /* noise definition */
+.jack[data-t=l]{--jack-color:#d97836} /* list             */
+.jack[data-t=k]{--jack-color:#c06fa0} /* key/value pair   */
+.jack[data-t=a]{--jack-color:#8a8f86} /* any              */
+
+/* scope = 54x33 pixel canvas, trace colour comes from --phos */
+.scope{flex:0 0 auto;width:5.4em;height:3.3em;background:var(--scr);border:3px groove var(--bz)}
+.scope canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+.gauge{position:relative;flex:0 0 auto;width:3.5em;height:3.5em;border-radius:50%;background:var(--face);border:3px ridge var(--bz);
+  box-shadow:inset 0 5px 9px #000b,inset 0 -2px 4px #fff3,0 1px 0 #fff2}
+.gauge::before{content:"";position:absolute;inset:4px;border-radius:50%;border:1px dashed #181a1680;box-shadow:inset 0 2px 5px #0007}
+.gauge::after{content:"";position:absolute;left:50%;bottom:50%;width:2px;height:38%;background:var(--ndl);transform-origin:bottom center;
+  transform:translateX(-50%) rotate(var(--needle,0deg));filter:drop-shadow(1px 2px 1px #0008)}
+.peak-meter{position:relative;overflow:hidden;flex:0 0 auto;background:#101311;border:2px inset #464d46}
+.peak-meter.is-h{width:6.5em;height:.9em}
+.peak-meter.is-h::after{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--level,0%);background:linear-gradient(90deg,#4fa86e,#d4a638 78%,#c94a38)}
+.peak-meter.is-v{width:.95em;height:3.4em}
+.peak-meter.is-v::after{content:"";position:absolute;left:0;right:0;bottom:0;height:var(--level,0%);background:linear-gradient(0deg,#4fa86e,#d4a638 75%,#c94a38)}
+.peak-stack{display:flex;flex-direction:column;gap:.3em}
+
+/* voltage generator bank, radial switch, tape label */
+.bank{display:grid;grid-template-columns:repeat(3,1fr);gap:.6em .2em;padding:.2em 0 .3em}
+.chan{display:flex;flex-direction:column;align-items:center;gap:.3em;font-size:.6em;color:var(--ink)}
+.knob{position:relative;width:3.4em;height:3.4em;border-radius:50%;background:var(--knob);border:2px ridge #111;box-shadow:0 .25em .4em #000a;cursor:ns-resize}
+.knob::after{content:"";position:absolute;left:calc(50% - 1px);bottom:50%;width:2px;height:42%;background:var(--tick);transform-origin:bottom center;transform:rotate(var(--a,0deg))}
+.lcd{background:var(--lcd);color:var(--lcdi);border:1px inset #333;padding:0 .3em;min-width:7ch;text-align:center;cursor:text}
+.rng{cursor:pointer;color:var(--mute);border-bottom:1px dotted}
+.ctl-bay{display:flex;flex-wrap:wrap;gap:.5em .8em;align-items:center;padding:.2em .15em}
+.rsw{display:flex;align-items:center;gap:.4em;font-size:.6em;color:var(--ink);cursor:pointer}
+.rsw i{position:relative;width:2.6em;height:2.6em;border-radius:50%;background:var(--knob);border:2px ridge #111;outline:1px dotted var(--mute);outline-offset:3px}
+.rsw i::after{content:"";position:absolute;left:calc(50% - 1px);bottom:50%;width:2px;height:42%;background:var(--tick);transform-origin:bottom center;transform:rotate(var(--a,0deg))}
+.rsw b{min-width:9ch}
+.tx{font:inherit;font-size:.65em;width:100%;background:var(--tape);color:var(--tapei);border:0;padding:.1em .3em;box-shadow:0 1px 0 #0008;user-select:text;outline:none;transform:rotate(-.5deg)}
+/* inline knobs: dim while their port has a cable in it */
+.chan.off{opacity:.35;filter:grayscale(.8)}
+.kl{color:var(--mute);letter-spacing:.05em}
+</style>
+<style>
+/* =====================================================================
+   WHAT YOU DESIGN: A TEMPLATE = one class  .tpl-NAME
+   Set any of these vars on it, then restyle any PART below with
+   .tpl-NAME .part { ... }   (13 templates exist, search "TEMPLATES")
+
+   VARS   --chassis border colour      --plate  body background (any bg)
+          --head header strip bg       --hi     title ink   --hs model ink
+          --accent header left stripe  --ink    port labels --mute readout ink
+          --scr scope screen bg        --phos   scope trace colour
+          --bz  scope+gauge bezel      --face   gauge face bg  --ndl needle
+          --knob knob/dial bg          --tick   knob pointer colour
+          --lcd / --lcdi voltage LCD bg / ink
+          --tape / --tapei text-label tape bg / ink      --screw screw colour
+   PARTS  .bench-node (frame, ::before ::after = free decoration slots)
+          .node-header .node-title .node-model
+          .port-row  .jack (in+out)      .scope  .gauge
+          .peak-meter.is-h / .is-v       .node-readout  .screw
+          .knob .lcd .rng (voltage gens) .rsw i (radial switch)  .tx (tape)
+   JACK TYPE COLOURS: .jack[data-t=d] etc, section "JACKS"
+   ONE-OFF LOOKS: [data-type=noise]{...}  beats any template, per node type
+   WHICH NODE USES WHICH TEMPLATE: 2nd string arg 'tpl' in each T(...) line
+   ===================================================================== */
+
+/* ---------- BASE NODE (all templates inherit this) ---------- */
+.bench-node{
+  --chassis:#232;--plate:radial-gradient(#454 65%,#232);--head:linear-gradient(-35deg,#777,#ccc,#ddd,#777);
+  --hi:#221;--hs:#443;--accent:#b8842c;--ink:#b9beab;--mute:#8e9684;
+  --scr:radial-gradient(#38443c,#0d120f);--phos:#6fe39c;--bz:#474f48;
+  --face:radial-gradient(circle at 42% 38%,#ebe6d5,#b9b29e 75%,#7d7767);--ndl:#b82920;--screw:#626961;
+  --knob:radial-gradient(circle at 35% 30%,#aaa,#555 70%,#222);--tick:#e2b857;
+  --lcd:#0d120f;--lcdi:#6fe39c;--tape:#e8dfb8;--tapei:#221;
+  position:fixed;left:0;top:0;transform-origin:0 0;z-index:10;cursor:grab;
+  width:13.5em;padding:.25em .35em 1.25em;background:var(--plate);
+  border:3px solid var(--chassis);outline:1px solid #333}
+.bench-node.is-lifted{z-index:40;cursor:grabbing;border-color:#fff4}
+.node-header{display:flex;justify-content:space-between;align-items:center;background:var(--head);border-left:4px solid var(--accent);padding:.15em .35em;margin-bottom:.45em}
+.node-title{font-size:.7em;font-weight:bold;letter-spacing:.04em;color:var(--hi)}
+.node-model{font-size:.6em;color:var(--hs)}
+.node-ports{display:flex;justify-content:space-between;gap:10px;margin-bottom:.45em;min-height:16px}
+.port-col{display:flex;flex-direction:column;gap:.55em}
+.port-col.out{align-items:flex-end}
+.port-col.two{display:grid;grid-template-columns:auto auto;gap:.55em 1em}
+.port-row{display:flex;align-items:center;gap:.45em;font-size:.6em;color:var(--ink)}
+.readout-bay{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-around;gap:.45em;padding:.25em .15em}
+.node-readout{font-size:.58em;color:var(--mute);padding-left:14px;margin-top:.25em;white-space:pre}
+.screw{position:absolute;bottom:5px;width:7px;height:7px;border-radius:50%;background:var(--screw);border:1px solid #111312}
+.screw.bl{left:6px}.screw.br{right:6px}
+
+/* compact modules: name + ports in a small box. tweak size here */
+.compact{width:8.6em;padding:.2em .3em .9em}
+.compact .node-model{display:none}
+.compact .node-header{margin-bottom:.35em}
+.compact .node-ports{margin-bottom:0}
+.bench-node.compact::after{display:none} /* template decorations (vents etc) would sit on the ports */
+/* =====================================================================
+   TEMPLATES
+   ===================================================================== */
+/* 1 olive: surplus green, steel header (original) */
+.tpl-olive{--chassis:#232;--plate:radial-gradient(#454 65%,#232);--accent:#b8842c}
+/* 2 slate */
+.tpl-slate{--chassis:#2b2d30;--plate:radial-gradient(#34373b 65%,#232);--accent:#63a69f}
+/* 3 bakelite (wider) */
+.tpl-bakelite{--chassis:#332e27;--plate:radial-gradient(#3d372e 65%,#232);--accent:#d67c3a;width:15em}
+/* 4 dark */
+.tpl-dark{--chassis:#262b2d;--plate:radial-gradient(#2f3538 65%,#232);--accent:#c95342}
+/* 5 bare */
+.tpl-bare{--chassis:#2a2826;--plate:radial-gradient(#363330 65%,#232);--accent:#8c9e5e}
+
+/* 6 rack: brushed aluminium faceplate, rack ears, vent slots */
+.tpl-rack{--chassis:#7a7e83;--plate:repeating-linear-gradient(90deg,#c4c8cc 0 1px,#b5b9be 1px 3px);--head:#1c1d1f;--hi:#d8d8d0;--hs:#8a8a80;--accent:#e8483a;--ink:#202225;--mute:#2a2c30;--screw:#222;--bz:#222;outline:0}
+.tpl-rack::before{content:"";position:absolute;inset:-3px calc(-3px - .7em);border:solid #54585d;border-width:0 .7em;z-index:-1}
+.tpl-rack::after{content:"";position:absolute;left:1.6em;right:1.6em;bottom:.45em;height:.45em;background:repeating-linear-gradient(90deg,#222 0 2px,#0000 2px 6px)}
+.tpl-rack .jack{background:radial-gradient(#111 35%,var(--jack-color) 38%,#222 62%)}
+.tpl-rack .screw{display:none}
+
+/* 7 pcb: green board, silkscreen text, gold pads */
+.tpl-pcb{--chassis:#0f3b22;--plate:linear-gradient(90deg,#0000 48%,#2e8a56 48% 52%,#0000 52%) 0 0/2.4em 100%,linear-gradient(#0000 48%,#2e8a56 48% 52%,#0000 52%) 0 0/100% 2.4em,#1b6b3c;--head:#0000;--hi:#f0f0e0;--hs:#cfd8c0;--accent:#d9b44a;--ink:#f0f0e0;--mute:#cfd8c0;--screw:#0a2a18;--bz:#d9b44a;border-radius:.5em;outline:0}
+.tpl-pcb .node-header{border-left:0;border-bottom:2px solid #f0f0e0}
+.tpl-pcb .jack{border-radius:15%;border:2px solid #d9b44a}
+.tpl-pcb .screw{width:12px;height:12px;border:3px solid #d9b44a}
+
+/* 8 tin: stencilled army-surplus sheet metal */
+.tpl-tin{--chassis:#3a4026;--plate:radial-gradient(#0003 1px,#0000 1.6px) 0 0/7px 7px,#5d6641;--head:#0000;--hi:#e8e6cf;--hs:#c9c7ae;--accent:#e8e6cf;--ink:#e8e6cf;--mute:#c9c7ae;--screw:#8a8f6a;--bz:#3a4026;border-radius:.3em;box-shadow:inset 0 0 0 .3em #4b5434,inset 0 0 0 .35em #0005}
+.tpl-tin .node-header{border-left:0;border-bottom:2px dashed var(--hi)}
+.tpl-tin .node-title{letter-spacing:.2em}
+
+/* 9 wood: grain + brass plate */
+.tpl-wood{--chassis:#2b1a0c;--plate:repeating-linear-gradient(92deg,#6b4423 0 3px,#5c3a1c 3px 6px,#774d28 6px 8px,#5c3a1c 8px 12px);--head:linear-gradient(#e0c26a,#a98a35 60%,#d3b55a);--hi:#2b1a0c;--hs:#4a3512;--accent:#2b1a0c;--ink:#f0dcae;--mute:#cdb27a;--bz:#b9983f;--screw:#c9a54a;border-radius:.2em}
+.tpl-wood .jack{border:2px solid #c9a54a}
+
+/* 10 gb: dot-matrix grey brick, cut corner, lcd green */
+.tpl-gb{--chassis:#8e8c84;--plate:#c4c2b8;--head:#5b5d68;--hi:#c4c2b8;--hs:#a9a7a0;--accent:#8b1f56;--ink:#3a3a3a;--mute:#4e4e4e;--scr:repeating-linear-gradient(0deg,#0001 0 1px,#0000 1px 3px),repeating-linear-gradient(90deg,#0001 0 1px,#0000 1px 3px),#8bac0f;--phos:#0f380f;--bz:#5b5d68;--face:#9bbc0f;--ndl:#0f380f;--screw:#8e8c84;--lcd:#9bbc0f;--lcdi:#0f380f;border-radius:.35em .35em 2.2em .35em;box-shadow:inset 0 -.25em 0 #a9a7a0;outline:0}
+.tpl-gb .node-header{border-left:0;border-bottom:.2em solid var(--accent)}
+.tpl-gb .peak-meter{background:#8bac0f}
+.tpl-gb .peak-meter::after{background:#0f380f}
+
+/* 11 beeper: black pager, lcd strip, rubber buttons */
+.tpl-beeper{--chassis:#2c2c2c;--plate:linear-gradient(#222,#111);--head:#a3b18a;--hi:#1c2a14;--hs:#3a4a2a;--accent:#1c2a14;--ink:#9fb08a;--mute:#7f8f6a;--scr:#a3b18a;--phos:#1c2a14;--face:#a3b18a;--ndl:#1c2a14;--lcd:#a3b18a;--lcdi:#1c2a14;border-radius:1em;outline:0;box-shadow:inset 0 0 0 .2em #000}
+.tpl-beeper .node-header{border-radius:.3em;border:2px inset #555}
+.tpl-beeper .screw{display:none}
+.tpl-beeper::after{content:"";position:absolute;left:50%;bottom:.35em;width:5em;height:.5em;margin-left:-2.5em;border-radius:.3em;background:linear-gradient(90deg,#444 0 30%,#0000 30% 35%,#444 35% 65%,#0000 65% 70%,#444 70%)}
+.tpl-beeper .peak-meter{background:#a3b18a;border-color:#222}
+.tpl-beeper .peak-meter::after{background:#1c2a14}
+
+/* 12 cardboard: corrugated box, masking tape, staples */
+.tpl-cardboard{--chassis:#6d5330;--plate:repeating-linear-gradient(0deg,#0000 0 3px,#0001 3px 4px),#b08d57;--head:#e8dfb8;--hi:#111;--hs:#333;--accent:#111;--ink:#1a1208;--mute:#3a2a14;--screw:#999;--bz:#6d5330;border-style:dashed;outline:0}
+.tpl-cardboard .node-header{transform:rotate(-1deg);clip-path:polygon(2% 0,100% 4%,98% 100%,0 96%);border-left:0;font-family:"Comic Sans MS","Marker Felt",cursive}
+.tpl-cardboard .screw{border-radius:0;width:12px;height:3px;border:0}
+
+/* 13 hazard: safety yellow, chevron header */
+.tpl-hazard{--chassis:#111;--plate:#f2c200;--head:repeating-linear-gradient(-45deg,#111 0 .5em,#f2c200 .5em 1em);--hi:#f2c200;--hs:#111;--accent:#111;--ink:#111;--mute:#222;--bz:#111;--screw:#111;--lcd:#111;--lcdi:#f2c200;outline:0}
+.tpl-hazard .node-title{background:#111;padding:0 .35em}
+.tpl-hazard .node-model{background:#f2c200;padding:0 .2em}
+
+/* ---------- ONE-OFF per node type (examples, delete freely) ---------- */
+/* [data-type=noise] .scope{--phos:#ff0} */
+</style>
+</head>
+<body>
+<div id="hud"><b>CGDPS BENCH v2</b> MC 26.3 | ZOOM <span id="zs">100</span>% | drag bg=pan wheel=zoom Home=fit | jack&rarr;jack | pull cable off an input | rclick jack=unplug, rclick header=delete | knob drag/wheel (shift=fine) | rclick/mid-click knob or dblclick LCD=calibrator | click &plusmn;=range | click dial=next <span id="msg"></span></div>
+<canvas id="cv"></canvas>
+<canvas id="cv2"></canvas>
+<div id="bin"></div>
+<script>
+/* ===== REGISTRY: pure data, no functions. One T(...) line per node type. =====
+ Target: MC 26.3 density functions + bench-only parts.
+ Port labels are the JSON field names, uppercased (a few shortened), so field = label.toLowerCase().
+ This table is also the shape a schema-driven generator would produce later.
+
+ T(key, TITLE, MODEL, template, ins, outs, meters, extra)
+ port   = LABEL:type[=default]
+ types  = d density  f float  s spline  p spline point  i id/string  n noise def  l list  k pair  a any  ('in' = id or noise def)
+ meters = s scope  g gauge  h h-meter  v v-meter   ('' = none)
+ extra  = c  controls     [['sw',LABEL,'opt opt'],['tx',LABEL,default]]   radial switch / tape-label text
+          kn inline knobs [LABEL, portIdx (-1 = no port), default, rangeIdx, modeName]  modeName -> KF in displays.js
+          cp compact box   vo voltage-gen channels   sp spline slots
+ template = which .tpl-NAME class (css/chassis.css) the node gets */
+const VERSION='26.3';
+const pl=s=>s?s.split(' ').map(q=>{const[l,b='a']=q.split(':'),[t,d]=b.split('=');return{l,t,d:d==null?0:+d}}):[];
+/* POOLS: style pools. A node's registry template is a style KEY; its pool may remap it: POOLS[pool][nodeKey] ?? POOLS[pool][styleKey] ?? styleKey.
+ Empty = every node uses its own template (the fallback). e.g. POOLS.feature={olive:'wood',noise:'tin'} restyles all olive-keyed nodes of pool 'feature'. */
+const POOLS={density:{},common:{}};
+const sty=d=>(POOLS[d.p]||{})[d.k]??(POOLS[d.p]||{})[d.tpl]??d.tpl;
+let G='',P='density';const R={};
+const T=(k,t,m,tpl,i,o,r,x)=>R[k]={k,t,m,tpl,g:G,p:P,i:pl(i),r:r==null?'sv':r,...x,
+  o:x&&x.vo?pl(Array.from({length:x.vo},(_,j)=>'V'+(j+1)+':f').join(' ')):pl(o)};
+
+G='SRC';
+T('constant','CONSTANT','K-01','bare','ARGUMENT:f','OUT:d','sg');
+T('gradient','GRADIENT','GRD-26','wood','FROM_COORD:f=-64 TO_COORD:f=320 FROM_VALUE:f=1 TO_VALUE:f=-1','OUT:d','sg',
+  {c:[['sw','AXIS','x y z'],['sw','TILING','clamp_to_edge repeat mirrored_repeat']]});
+T('noise','NOISE','NSE-401','olive','NOISE:in XZ_SCALE:f=1 Y_SCALE:f=1 SHIFT_X:f SHIFT_Y:f SHIFT_Z:f','OUT:d','sv');
+T('old_blended_noise','OLD BLENDED','OBN-02','olive','XZ_SCALE:f=.25 Y_SCALE:f=.125 XZ_FACTOR:f=80 Y_FACTOR:f=160 SMEAR_MULT:f=8','OUT:d','sv');
+T('shift','SHIFT','SHF-0','slate','NOISE:in','OUT:d','',{cp:1});
+T('shift_a','SHIFT A','SHF-A','slate','NOISE:in','OUT:d','',{cp:1});
+T('shift_b','SHIFT B','SHF-B','slate','NOISE:in','OUT:d','',{cp:1});
+T('end_outer_islands','END ISLANDS','END-1','tin','','OUT:d','',{cp:1});
+T('beardifier','BEARDIFIER','BRD-1','tin','','OUT:d','',{cp:1});
+T('blend_alpha','BLEND ALPHA','BLD-A','tin','','OUT:d','',{cp:1});
+T('blend_offset','BLEND OFFSET','BLD-O','tin','','OUT:d','',{cp:1});
+T('distance_to_point','DISTANCE','DST-1','slate','X:f Y:f Z:f','OUT:d','sg',
+  {c:[['sw','METRIC','euclidean euclidean_squared manhattan chebyshev']]});
+T('ore_vein','ORE VEIN','ORE-1','tin','ORE_BLOCK:i RAW_ORE_BLOCK:i FILLER_BLOCK:i RAW_ORE_CHANCE:f=.02 DENSITY:f RICHNESS:f FILLER_GAP:f','OUT:d','sv');
+
+G='MATH';
+[['abs','ABSOLUTE','RCT-1'],['square','SQUARE','SQR-2'],['cube','CUBE','CUB-3'],['sqrt','SQUARE ROOT','SRT-4'],['log','LOG','LOG-5'],['sign','SIGN','SGN-6'],
+ ['negate','NEGATE','NEG-7'],['reciprocal','RECIPROCAL','RCP-8','ARGUMENT'],['squeeze','SQUEEZE','SQZ-9'],['half_negative','HALF NEGATIVE','HNG-10'],
+ ['quarter_negative','QUARTER NEG','QNG-11'],['blend_density','BLEND DENSITY','BLD-D']
+].forEach(([k,t,m,l])=>T(k,t,m,'rack',(l||'INPUT')+':d','OUT:d','',{cp:1}));
+['ceil','floor','round','truncate'].forEach(k=>
+  T(k,k.toUpperCase(),'RND-'+k[0].toUpperCase(),'rack','INPUT:d MULTIPLE:d','OUT:d','',{kn:[['MULTIPLE',1,1,1]]}));
+T('clamp','CLAMP','CLP-09','hazard','INPUT:d','OUT:d','hh',{kn:[['MIN',-1,-1,0],['MAX',-1,1,0]]});
+[['sub','SUBTRACT','SUB-2'],['div','DIVIDE','DIV-2']].forEach(([k,t,m])=>T(k,t,m,'dark','LEFT:d RIGHT:d','OUT:d',''));
+T('add','ADD','ADD-2','dark','LEFT:d RIGHT:d','OUT:d','',{kn:[['RIGHT',1,0,1,'neg']],c:[['sw','MODE','ADD SUB']]});
+T('mul','MULTIPLY','MUL-2','dark','LEFT:d RIGHT:d','OUT:d','',{kn:[['RIGHT',1,1,1,'inv']],c:[['sw','MODE','MUL DIV']]});
+['min','max'].forEach(k=>T(k,k.toUpperCase(),k.toUpperCase()+'-2','dark','LEFT:d RIGHT:d','OUT:d','h',{kn:[['RIGHT',1,0,0]]}));
+T('pow','POWER','POW-2','dark','BASE:d EXPONENT:d','OUT:d','',{kn:[['EXPONENT',1,1,1]]});
+T('lerp','LERP','LRP-3','dark','ALPHA:d FIRST:d SECOND:d','OUT:d','sv');
+
+G='FLOW';
+T('range_choice','RANGE CHOICE','RNG-5','slate','INPUT:d MIN_INCLUSIVE:f=-1 MAX_EXCLUSIVE:f=1 WHEN_IN_RANGE:d WHEN_OUT_OF_RANGE:d','OUT:d','sg');
+T('interval_select','INTERVAL SELECT','INT-3','slate','INPUT:d THRESHOLDS:l FUNCTIONS:l','OUT:d','sg');
+T('slice','SLICE','SLC-1','slate','INPUT:d COORDINATE:f','OUT:d','sv',{c:[['sw','AXIS','x y z']]});
+T('spline','SPLINE','SPL-88','bakelite','COORDINATE:d '+Array.from({length:8},(_,i)=>'P'+(i+1)+':p').join(' '),'OUT:s','sg',{sp:1});
+T('spline_point','SPLINE POINT','PNT-1','pcb','LOCATION:f VALUE:fs DERIVATIVE:f','POINT:p','sv');
+T('cache','CACHE','CCH-1','gb','INPUT:d','OUT:d','hh');
+T('interpolated','INTERPOLATED','ITP-1','gb','INPUT:d CELL_SIZE_XZ:f=4 CELL_SIZE_Y:f=8','OUT:d','hh');
+T('find_top_surface','FIND TOP SURFACE','FTS-1','bare','DENSITY:d UPPER_BOUND:d LOWER_BOUND:f=-64 CELL_HEIGHT:f=8','OUT:d','sg');
+
+G='SYS';P='common';
+T('volt3','VOLTAGE GEN','VG-3','wood','','','',{vo:3});
+T('volt5','VOLTAGE GEN','VG-5','beeper','','','',{vo:5});
+T('volt6','VOLTAGE GEN','VG-6','tin','','','',{vo:6});
+T('id','ID LABEL','LBL-1','cardboard','','ID:i','',{c:[['tx','ID','minecraft:ridge']]});
+T('noise_def','NOISE DEF','NDF-1','pcb','BASE_OCTAVE:f=-7 BASE_AMPLITUDE:f=1 AMPLITUDE_MODIFIERS:l','NOISE:n','sv');
+[4,8].forEach(n=>T('patch'+n,'PATCHBAY '+n,'PB-'+n,'cardboard',Array.from({length:n},(_,i)=>(i+1)+':a').join(' '),'LIST:l',''));
+T('pair','KEY / VALUE','KV-1','cardboard','KEY:i VALUE:a','PAIR:k','');
+T('export','FILE OUT','OUT-1','hazard','VALUE:a','','sv',
+  {c:[['tx','ID','cgdps:demo/final_density'],['sw','REGISTRY','density_function noise configured_feature placed_feature biome noise_settings']]});
+/* template-sheet test parts (not in the bin) */
+T('sink','TEMPLATE TEST','TPL-00','olive','IN_A:d IN_B:f','','sgvhh',
+  {vo:3,kn:[['IN_B',1,.5,0]],c:[['sw','MODE','ONE TWO THREE FOUR'],['tx','LABEL','tape label']]});
+T('sinkc','COMPACT TEST','CMP-00','olive','IN:d','OUT:d','',{cp:1});
+</script>
+<script>
+const cl=(x,a,b)=>Math.min(b,Math.max(a,x)),L=(a,b,t)=>a+(b-a)*t;
+/* ===== DISPLAYS: the cosmetic evaluator behind scopes, gauges and meters. =====
+ Nothing here touches the datapack output, and the cable shape never touches a value.
+ EVAL[key] = (a, p, n, o, cn, kv) => number
+   a  input values (an inline knob fills its port while the port is empty)
+   p  probe {x,y,z} swept along the scope        n  node state (n.s = switch positions)
+   cn which ports have cables                    kv knob values after their mode fn
+ A node with no EVAL entry just reads 0. Noise here is cheap value noise, NOT Minecraft's. */
+const hash=(x,y,z)=>{let h=Math.imul(x|0,374761393)^Math.imul(y|0,668265263)^Math.imul(z|0,1274126177);h=Math.imul(h^h>>>13,1274126177);return((h^h>>>16)>>>0)/2147483648-1};
+const sm=t=>t*t*(3-2*t);
+function vn(x,y,z){const X=Math.floor(x),Y=Math.floor(y),Z=Math.floor(z),u=sm(x-X),v=sm(y-Y),w=sm(z-Z),H=(i,j,k)=>hash(X+i,Y+j,Z+k);
+ return L(L(L(H(0,0,0),H(1,0,0),u),L(H(0,1,0),H(1,1,0),u),v),L(L(H(0,0,1),H(1,0,1),u),L(H(0,1,1),H(1,1,1),u),v),w)}
+
+/* inline-knob mode fns, named in the registry's kn[4] */
+const KF={neg:(v,n)=>n.s[0]?-v:v, inv:(v,n)=>n.s[0]?(v?1/v:0):v};
+
+const EVAL={
+ constant:a=>a[0],
+ gradient:(a,p,n)=>{let u=(p['xyz'[n.s[0]]]-a[0])/((a[1]-a[0])||1);const m=n.s[1];
+  u=m==1?u-Math.floor(u):m==2?1-Math.abs(((u%2)+2)%2-1):cl(u,0,1);return a[2]+(a[3]-a[2])*u},
+ noise:(a,p)=>vn((p.x+a[3])*a[1]*.04,(p.y+a[4])*a[2]*.04,(p.z+a[5])*a[1]*.04),
+ old_blended_noise:(a,p)=>vn(p.x*a[0]*.15,p.y*a[1]*.15,p.z*a[0]*.15)*.7+vn(p.x*.3,p.y*.3,p.z*.3)*.3,
+ shift:(a,p)=>vn(p.x*.05,p.y*.05,p.z*.05)*2,
+ shift_a:(a,p)=>vn(p.x*.05,0,p.z*.05)*2,
+ shift_b:(a,p)=>vn(p.z*.05,p.x*.05,0)*2,
+ end_outer_islands:(a,p)=>vn(p.x*.03,0,p.z*.03)*.8-.2,
+ beardifier:(a,p)=>Math.max(0,vn(p.x*.05,0,p.z*.05))*.5,
+ blend_alpha:()=>1,
+ blend_offset:()=>0,
+ distance_to_point:(a,p,n)=>{const d=[p.x-a[0],p.y-a[1],p.z-a[2]].map(Math.abs),m=n.s[0];
+  return(m==0?Math.hypot(...d):m==1?d[0]**2+d[1]**2+d[2]**2:m==2?d[0]+d[1]+d[2]:Math.max(...d))/64},
+ ore_vein:(a,p)=>Math.max(0,vn(p.x*.03,p.y*.05,p.z*.03)*1.4-.3),
+ clamp:(a,p,n,o,cn,kv)=>cl(a[0],Math.min(kv[0],kv[1]),Math.max(kv[0],kv[1])),
+ add:a=>a[0]+a[1], mul:a=>a[0]*a[1], sub:a=>a[0]-a[1], div:a=>a[1]?a[0]/a[1]:0,
+ min:a=>Math.min(a[0],a[1]), max:a=>Math.max(a[0],a[1]), pow:a=>Math.pow(a[0],a[1]),
+ lerp:a=>a[1]+(a[2]-a[1])*a[0],
+ range_choice:a=>a[0]>=a[1]&&a[0]<a[2]?a[3]:a[4],
+ interval_select:a=>{const t=a[1]||[],f=a[2]||[];let i=0;while(i<t.length&&a[0]>=t[i])i++;return f[i]||0},
+ slice:a=>a[0], spline_point:a=>a[1], cache:a=>a[0], interpolated:a=>a[0], find_top_surface:a=>a[0],
+ id:()=>0,
+ noise_def:(a,p)=>vn(p.x*Math.pow(2,a[0])*3,0,p.z*Math.pow(2,a[0])*3),
+ patch4:(a,p,s,o,cn)=>a.filter((_,i)=>cn[i]), patch8:(a,p,s,o,cn)=>a.filter((_,i)=>cn[i]),
+ pair:a=>a[1], export:a=>a[0],
+ sink:(a,p)=>vn(p.x*.05,p.y*.05,p.z*.3)*1.2, sinkc:()=>0
+};
+/* one-arg math */
+Object.entries({abs:Math.abs,square:x=>x*x,cube:x=>x**3,sqrt:x=>Math.sqrt(Math.max(0,x)),log:x=>x>0?Math.log(x):0,sign:Math.sign,negate:x=>-x,
+  reciprocal:x=>x?1/x:0,squeeze:x=>{x=cl(x,-1,1);return x/2-x*x*x/24},half_negative:x=>x>0?x:x*.5,quarter_negative:x=>x>0?x:x*.25,blend_density:x=>x
+}).forEach(([k,f])=>EVAL[k]=a=>f(a[0]));
+Object.entries({ceil:Math.ceil,floor:Math.floor,round:Math.round,truncate:Math.trunc
+}).forEach(([k,f])=>EVAL[k]=a=>a[1]?f(a[0]/a[1])*a[1]:a[0]);
+for(const k in R){if(EVAL[k])R[k].f=EVAL[k];else if(!R[k].sp&&!R[k].vo)console.warn('no EVAL for',k)}
+
+/* ===== EVALUATOR: walks the cables, feeds scopes / gauges / meters. read-only, never writes to the graph ===== */
+function ev(id,o,p,c){const k=id+'.'+o;if(k in c)return c[k];c[k]=0;const n=nodes.get(id),d=n.d,cn=[],
+  a=d.i.map((q,i)=>{const w=inMap[id+'.'+i];cn[i]=!!w;return w?ev(w.fromId,w.fromIdx,p,c):q.d}),
+  kv=(d.kn||[]).map((q,j)=>{const x=n.v[(d.vo||0)+j];return q[4]?KF[q[4]](x,n):x});
+  (d.kn||[]).forEach((q,j)=>{if(q[1]>=0&&!cn[q[1]])a[q[1]]=kv[j]}); /* knob feeds its port only while the port is empty */
+  let v=d.sp?spl(id,a[0],p,c):d.f?d.f(a,p,n,o,cn,kv):d.vo?n.v[o]:0;
+  if(typeof v=='number'&&!isFinite(v))v=0;return c[k]=v}
+function spl(id,x,p,c){const P=[];for(let i=1;i<=8;i++){const w=inMap[id+'.'+i];if(!w)continue;const q=w.fromId,
+    g=j=>{const u=inMap[q+'.'+j];return u?ev(u.fromId,u.fromIdx,p,c):0};P.push([g(0),g(1),g(2)])}
+  if(!P.length)return 0;P.sort((a,b)=>a[0]-b[0]);const f=P[0],l=P[P.length-1];
+  if(x<=f[0])return f[1]+f[2]*(x-f[0]);if(x>=l[0])return l[1]+l[2]*(x-l[0]);
+  let i=0;while(P[i+1][0]<x)i++;const a=P[i],b=P[i+1],dx=b[0]-a[0]||1,t=(x-a[0])/dx,t2=t*t,t3=t2*t;
+  return(2*t3-3*t2+1)*a[1]+(t3-2*t2+t)*dx*a[2]+(-2*t3+3*t2)*b[1]+(t3-t2)*dx*b[2]}
+const K=54;let fr=0;
+function scope(cv,w,ph){const c=cv.getContext('2d'),col=cv._c||(cv._c=getComputedStyle(cv).getPropertyValue('--phos').trim()||'#6fe39c');
+  c.clearRect(0,0,K,33);c.fillStyle=col;c.globalAlpha=.25;c.fillRect(0,16,K,1);c.fillRect(ph,0,1,33);c.globalAlpha=1;
+  let py=null;for(let x=0;x<K;x++){const y=Math.round(16-Math.tanh(w[x])*14),a=py==null?y:py;c.fillRect(x,Math.min(y,a),1,Math.abs(y-a)+1);py=y}}
+function tick(t){
+  inMap={};for(const c of cables)inMap[c.toId+'.'+c.toIdx]=c;
+  nodes.forEach(n=>(n.d.kn||[]).forEach((q,j)=>{if(q[1]<0)return;const off=!!inMap[n.id+'.'+q[1]];if(n.ko[j]!==off){n.ko[j]=off;n.kel[j].classList.toggle('off',off)}}));
+  const ls=[...nodes.values()].filter(n=>n.d.r);
+  for(const n of ls)if(!n.wv)n.wv=new Float32Array(K);
+  for(let k=0;k<K;k++){const u=k/(K-1),p={x:u*128,y:-64+u*384,z:t*6},c={};
+    for(const n of ls){const v=ev(n.id,0,p,c);n.wv[k]=typeof v=='number'?v:v&&v[0]||0}}
+  const ph=Math.floor(t*10)%K,lv=x=>(100*(1-Math.exp(-x*1.4))).toFixed(1)+'%';fr++;
+  for(const n of ls){const w=n.wv,cur=w[ph];let pk=0,ms=0,mn=0;for(let k=0;k<K;k++){const a=Math.abs(w[k]);pk=Math.max(pk,a);ms+=a;mn+=w[k]}ms/=K;mn/=K;n.sm+=(Math.abs(cur)-n.sm)*.25;
+    n.sc.forEach(c=>scope(c,w,ph));
+    n.g.forEach((e,i)=>e.style.setProperty('--needle',(Math.tanh(i?mn:cur)*62)+'deg'));
+    n.hm.forEach((e,i)=>e.style.setProperty('--level',lv(i?pk:n.sm)));
+    n.vm.forEach((e,i)=>e.style.setProperty('--level',lv(i?pk:ms)));
+    if(n.ro&&fr%8==0)n.ro.textContent='V:'+(cur>=0?'+':'')+cur.toFixed(2)+'  PK:'+pk.toFixed(2)}
+}
+</script>
+<script>
+/* ============ CABLES (verlet, world space) ============ */
+const SEG=28,DRAG=.86,BUCKLE=.24,PASS=18,CORD=3.8,SLACK=1.07,PAD=24; /* CORD = thickness, SLACK+PAD = extra cable length (7% + 24px over the gap). raise for messier */
+const jc=(id,dir,i)=>{const j=nodes.get(id).jk[dir][i],r=j.getBoundingClientRect();return{x:(r.left+r.width/2-pan.x)/pan.z,y:(r.top+r.height/2-pan.y)/pan.z}};
+const jcol=j=>getComputedStyle(j).getPropertyValue('--jack-color').trim()||'#d89b3c';
+function mkCable(fi,fo,ti,tx,color,seed){
+  const A=jc(fi,'out',fo),B=jc(ti,'in',tx),dx=B.x-A.x,dy=B.y-A.y,dist=Math.hypot(dx,dy)||120,k=SLACK+Math.random()*.04,
+    L=dist*k+PAD,amp=(seed%2?-1:1)*Math.sqrt(3*dist*(L-dist)/8),nx=-dy/dist,ny=dx/dist,pts=[];
+  for(let i=0;i<SEG;i++){const t=i/(SEG-1),w=Math.sin(t*Math.PI)*amp,x=A.x+dx*t+nx*w,y=A.y+dy*t+ny*w;pts.push({x,y,ox:x,oy:y})}
+  return{fromId:fi,fromIdx:fo,toId:ti,toIdx:tx,color,k,segLen:L/(SEG-1),pts}}
+function plug(a,o,b,i){cables=cables.filter(c=>!(c.toId==b.id&&c.toIdx==i));cables.push(mkCable(a.id,o,b.id,i,jcol(a.jk.out[o]),cables.length))}
+function relax(p,A,B,sl,n){for(let k=0;k<n;k++){p[0].x=A.x;p[0].y=A.y;p[SEG-1].x=B.x;p[SEG-1].y=B.y;
+  for(let i=0;i<SEG-1;i++){const a=p[i],b=p[i+1];let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d<1e-4){dx=.1;dy=-.1;d=.14}
+    const df=(d-sl)/d,px=dx*.5*df,py=dy*.5*df;let qx=0,qy=0;
+    if(df<0){const kick=-df*BUCKLE*(k%2?-1:1);qx=-dy/d*kick;qy=dx/d*kick}
+    if(i)a.x+=px+qx,a.y+=py+qy;if(i+1!=SEG-1)b.x-=px-qx,b.y-=py-qy}}}
+const verlet=(p,f)=>{for(let i=1;i<SEG-1;i++){const q=p[i],vx=(q.x-q.ox)*f,vy=(q.y-q.oy)*f;q.ox=q.x;q.oy=q.y;q.x+=vx;q.y+=vy}};
+function step(){
+  nodes.forEach(s=>{s.angle=L(s.angle,s.targetAngle,.24);s.scale=L(s.scale,s.targetScale,.24);s.lift=L(s.lift,s.targetLift,.24);s.vx*=.45;s.vy*=.45;put(s)});
+  for(const c of cables){const A=jc(c.fromId,'out',c.fromIdx),B=jc(c.toId,'in',c.toIdx),a=nodes.get(c.fromId),b=nodes.get(c.toId);
+    c.segLen+=((Math.hypot(B.x-A.x,B.y-A.y)*c.k+PAD)/(SEG-1)-c.segLen)*.12; /* cable reels in/out to fit the gap */
+    if(Math.abs(a.vx)>.25||Math.abs(a.vy)>.25){c.pts[1].x+=a.vx*.28;c.pts[1].y+=a.vy*.28}
+    if(Math.abs(b.vx)>.25||Math.abs(b.vy)>.25){c.pts[SEG-2].x+=b.vx*.28;c.pts[SEG-2].y+=b.vy*.28}
+    verlet(c.pts,DRAG);relax(c.pts,A,B,c.segLen,PASS)}
+  if(aw){const A=jc(aw.fromId,'out',aw.fromIdx),B=toW(mouse.x,mouse.y);aw.sl=(aw.sl||11)+((Math.hypot(B.x-A.x,B.y-A.y)*1.06+30)/(SEG-1)-(aw.sl||11))*.15;verlet(aw.pts,.85);relax(aw.pts,A,B,aw.sl,10)}
+}
+function cord(x,c,al){const p=c.pts;x.save();x.lineCap=x.lineJoin='round';x.globalAlpha=al;x.strokeStyle='#0008';x.lineWidth=CORD+1;x.beginPath();
+  p.forEach((q,i)=>i?x.lineTo(q.x+2,q.y+3):x.moveTo(q.x+2,q.y+3));x.stroke();
+  x.strokeStyle=c.color;x.lineWidth=CORD;x.beginPath();p.forEach((q,i)=>i?x.lineTo(q.x,q.y):x.moveTo(q.x,q.y));x.stroke();
+  x.globalAlpha=1;if(c.toId)for(const q of[p[0],p[SEG-1]]){x.beginPath();x.arc(q.x,q.y,7,0,7);x.strokeStyle='#000a';x.lineWidth=4;x.stroke();x.strokeStyle=c.color;x.lineWidth=2.2;x.stroke()}
+  x.restore()}
+function draw(){
+  const f=x=>{x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,cv.width,cv.height);x.setTransform(DPR*pan.z,0,0,DPR*pan.z,DPR*pan.x,DPR*pan.y)};f(ctx);f(ctx2);
+  for(const c of cables){const up=drag&&(c.fromId==drag.id||c.toId==drag.id);cord(up?ctx2:ctx,c,up?.4:1)}
+  if(aw)cord(ctx,aw,1);
+  const z=pan.z*40;document.body.style.backgroundSize=`${z}px ${z}px,auto`;document.body.style.backgroundPosition=`${pan.x}px ${pan.y}px,0 0`;
+  zs.textContent=Math.round(pan.z*100);
+}
+</script>
+<script>
+/* ===== BENCH: state, node DOM build, pan/zoom, mouse+keys, parts bin. Cables live in cables.js ===== */
+const cv=document.getElementById('cv'),cv2=document.getElementById('cv2'),ctx=cv.getContext('2d'),ctx2=cv2.getContext('2d'),bin=document.getElementById('bin'),zs=document.getElementById('zs');
+let W,H,DPR;const nodes=new Map();let uid=0,topZ=10,cables=[],aw=null,drag=null,kd=null,pn=false,inMap={},cal=null,cd=null;
+const pan={x:0,y:0,z:1},mouse={x:0,y:0},off={x:0,y:0};
+const RG=[1,10,100,1000],RL=['±1','±10','±100','±1k'];
+function resize(){DPR=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=cv2.width=W*DPR;cv.height=cv2.height=H*DPR}
+addEventListener('resize',resize);resize();
+const toW=(x,y)=>({x:(x-pan.x)/pan.z,y:(y-pan.y)/pan.z});
+
+/* ============ NODE BUILD ============ */
+function html(d){
+  const jk=(q,i,r)=>`<span class=jack data-dir=${r} data-idx=${i} data-t=${q.t[0]}></span>`;
+  let s=`<div class=node-header><span class=node-title>${d.t}</span><span class=node-model>${d.m}</span></div>`;
+  s+=`<div class=node-ports><div class="port-col in${d.i.length>5?' two':''}">${d.i.map((q,i)=>`<div class=port-row>${jk(q,i,'in')}<span>${q.l}</span></div>`).join('')}</div>`
+   +`<div class="port-col out">${d.vo?'':d.o.map((q,i)=>`<div class=port-row><span>${q.l}</span>${jk(q,i,'out')}</div>`).join('')}</div></div>`;
+  if(d.vo)s+='<div class=bank>'+[...Array(d.vo)].map((_,i)=>`<div class=chan><div class=knob data-c=${i}></div><div class=lcd data-c=${i}></div><div class=rng data-c=${i}></div>${jk(d.o[i],i,'out')}</div>`).join('')+'</div>';
+  if(d.kn){const n0=d.vo||0;s+=`<div class=bank style="grid-template-columns:repeat(${Math.min(3,d.kn.length)},1fr)">`+d.kn.map((k,j)=>`<div class="chan kn"><div class=kl>${k[0]}</div><div class=knob data-c=${n0+j}></div><div class=lcd data-c=${n0+j}></div><div class=rng data-c=${n0+j}></div></div>`).join('')+'</div>'}
+  if(d.c)s+='<div class=ctl-bay>'+d.c.map((c,i)=>c[0]=='sw'?`<div class=rsw data-k=${i}><span>${c[1]}</span><i></i><b></b></div>`:`<input class=tx data-k=${i} spellcheck=false>`).join('')+'</div>';
+  let b='';const r=d.r;
+  for(let j=0;j<r.length;j++){const c=r[j];
+    if(c=='s')b+='<div class=scope><canvas width=54 height=33></canvas></div>';
+    else if(c=='g')b+='<div class=gauge></div>';
+    else if(c=='v')b+='<div class="peak-meter is-v"></div>';
+    else if(c=='h'){let k=j;while(r[k+1]=='h')k++;b+='<div class=peak-stack>'+'<div class="peak-meter is-h"></div>'.repeat(k-j+1)+'</div>';j=k}}
+  if(b)s+=`<div class=readout-bay>${b}</div><div class=node-readout></div>`;
+  return s+'<span class="screw bl"></span><span class="screw br"></span>';
+}
+function spawn(k,x,y,tp){
+  const d=R[k],id='n'+ ++uid,el=document.createElement('div');
+  el.className='bench-node tpl-'+(tp||sty(d))+' pool-'+d.p+(d.cp?' compact':'');el.dataset.id=id;el.dataset.type=k;el.innerHTML=html(d);document.body.appendChild(el);
+  const st={id,k,d,el,tp:tp||sty(d),x,y,vx:0,vy:0,angle:0,targetAngle:0,scale:1,targetScale:1,lift:0,targetLift:0,w:el.offsetWidth,h:el.offsetHeight,sm:0,
+    v:Array((d.vo||0)+(d.kn||[]).length).fill(0),rg:Array((d.vo||0)+(d.kn||[]).length).fill(0),s:(d.c||[]).map(c=>c[0]=='sw'?0:c[2]||''),jk:{in:{},out:{}}};
+  el.querySelectorAll('.jack').forEach(j=>st.jk[j.dataset.dir][j.dataset.idx]=j);
+  st.sc=[...el.querySelectorAll('.scope canvas')];st.g=[...el.querySelectorAll('.gauge')];st.hm=[...el.querySelectorAll('.is-h')];
+  st.vm=[...el.querySelectorAll('.is-v')];st.ro=el.querySelector('.node-readout');
+  (d.kn||[]).forEach((k,j)=>{st.v[(d.vo||0)+j]=k[2];st.rg[(d.vo||0)+j]=k[3]});
+  st.kel=[...el.querySelectorAll('.chan.kn')];st.ko=[];
+  nodes.set(id,st);uiC(st);for(let i=0;i<st.v.length;i++)uiV(st,i);return st;
+}
+function uiC(st){(st.d.c||[]).forEach((c,i)=>{const e=st.el.querySelector(`[data-k="${i}"]`);
+  if(c[0]=='tx')e.value=st.s[i];else{const o=c[2].split(' ');e.style.setProperty('--a',(-120+240*st.s[i]/Math.max(1,o.length-1))+'deg');e.querySelector('b').textContent=o[st.s[i]]}})}
+function uiV(st,c){const e=st.el,r=RG[st.rg[c]];
+  e.querySelector(`.knob[data-c="${c}"]`).style.setProperty('--a',(135*st.v[c]/r)+'deg');
+  e.querySelector(`.lcd[data-c="${c}"]`).textContent=+st.v[c].toFixed(4);
+  e.querySelector(`.rng[data-c="${c}"]`).textContent=RL[st.rg[c]]}
+function setKnob(st,c,v){const r=RG[st.rg[c]];st.v[c]=Math.round(cl(v,-r,r)*1e4)/1e4;uiV(st,c)}
+function setV(st,vals,rgs){vals.forEach((v,i)=>{st.rg[i]=rgs?rgs[i]:0;setKnob(st,i,v)})}
+function delNode(id){const n=nodes.get(id);if(!n)return;n.el.remove();nodes.delete(id);cables=cables.filter(c=>c.fromId!=id&&c.toId!=id)}
+function clear(){nodes.forEach(n=>n.el.remove());nodes.clear();cables=[];aw=null}
+
+/* ============ VIEW ============ */
+function put(st){const z=pan.z;st.el.style.transform=`translate(${pan.x+(st.x+st.w/2)*z}px,${pan.y+(st.y+st.h/2-st.lift*6)*z}px) rotate(${st.angle}rad) scale(${z*st.scale}) translate(${-st.w/2}px,${-st.h/2}px)`}
+function fit(){const l=[...nodes.values()];if(!l.length)return;let a=1e9,b=1e9,c=-1e9,d=-1e9;
+  for(const n of l){a=Math.min(a,n.x);b=Math.min(b,n.y);c=Math.max(c,n.x+n.w);d=Math.max(d,n.y+n.h)}
+  const bt=bin.offsetHeight+30,top=50,z=cl(Math.min((W-80)/(c-a),(H-top-bt)/(d-b)),.2,1.2);
+  pan.z=z;pan.x=(W-(c-a)*z)/2-a*z;pan.y=top+(H-top-bt-(d-b)*z)/2-b*z}
+
+/* ============ INPUT ============ */
+const acc=(it,ot)=>it=='a'||it.includes(ot)||(it[0]=='d'&&'fis'.includes(ot));
+const reach=(a,b)=>{if(a==b)return true;return cables.some(c=>c.fromId==a&&reach(c.toId,b))};
+addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('mousedown',e=>{
+  const t=e.target;if(t.closest('#bin,#cal')||t.tagName=='INPUT')return;if(cal)calClose(true);
+  mouse.x=e.clientX;mouse.y=e.clientY;const w=toW(mouse.x,mouse.y),jack=t.closest('.jack'),box=t.closest('.bench-node');
+  const kk=t.closest('.knob,.lcd');if(kk&&(e.button==1||e.button==2)){const r=kk.getBoundingClientRect();calOpen(nodes.get(box.dataset.id),+kk.dataset.c,r.right+10,r.top-20);e.preventDefault();return}
+  if(e.button==1){pn=true;e.preventDefault();return}
+  if(jack){const st=nodes.get(box.dataset.id),dir=jack.dataset.dir,i=+jack.dataset.idx;
+    if(e.button==2){cables=cables.filter(c=>dir=='out'?!(c.fromId==st.id&&c.fromIdx==i):!(c.toId==st.id&&c.toIdx==i));return}
+    if(e.button==0){
+      if(dir=='out')aw={fromId:st.id,fromIdx:i,color:jcol(jack),pts:Array.from({length:SEG},()=>({x:w.x,y:w.y,ox:w.x,oy:w.y}))};
+      else{const c=cables.find(c=>c.toId==st.id&&c.toIdx==i);if(c){cables=cables.filter(x=>x!=c);aw={fromId:c.fromId,fromIdx:c.fromIdx,color:c.color,pts:c.pts}}}
+      return}}
+  if(e.button==2){if(box&&t.closest('.node-header'))delNode(box.dataset.id);return}
+  if(e.button)return;
+  const kn=t.closest('.knob');if(kn){kd={st:nodes.get(box.dataset.id),c:+kn.dataset.c};return}
+  if(t.closest('.rsw,.rng,.lcd'))return;
+  if(box){const st=nodes.get(box.dataset.id);drag=st;off.x=w.x-st.x;off.y=w.y-st.y;
+    st.targetAngle=(Math.random()<.5?-1:1)*(1.8+Math.random()*2.4)*Math.PI/180;st.targetScale=1.055;st.targetLift=1;
+    st.el.classList.add('is-lifted');document.body.appendChild(st.el)} /* lifted = above cables (css z 40); append = on top of resting nodes */
+  else pn=true;
+});
+addEventListener('mousemove',e=>{const dx=e.clientX-mouse.x,dy=e.clientY-mouse.y;mouse.x=e.clientX;mouse.y=e.clientY;
+  if(pn){pan.x+=dx;pan.y+=dy}
+  if(cd&&cal){cd.acc-=dy;const s=Math.trunc(cd.acc/8);if(s){cd.acc-=s*8;const i=cal.act;cal.d[i]=((cal.d[i]+s)%10+10)%10;calApply()}}
+  if(kd)setKnob(kd.st,kd.c,kd.st.v[kd.c]-dy*RG[kd.st.rg[kd.c]]/(e.shiftKey?1200:120));
+  if(drag){const w=toW(mouse.x,mouse.y);drag.vx=dx/pan.z;drag.vy=dy/pan.z;drag.x=w.x-off.x;drag.y=w.y-off.y}});
+addEventListener('mouseup',e=>{
+  if(aw){const tj=document.elementFromPoint(e.clientX,e.clientY)?.closest('.jack[data-dir="in"]');
+    if(tj){const tn=tj.closest('.bench-node').dataset.id,ti=+tj.dataset.idx;
+      if(tn!=aw.fromId&&acc(nodes.get(tn).d.i[ti].t,nodes.get(aw.fromId).d.o[aw.fromIdx].t)&&!reach(tn,aw.fromId))
+        plug(nodes.get(aw.fromId),aw.fromIdx,nodes.get(tn),ti)}
+    aw=null}
+  kd=null;cd=null;pn=false;
+  if(drag){drag.targetAngle=0;drag.targetScale=1;drag.targetLift=0;drag.el.classList.remove('is-lifted');drag=null}});
+addEventListener('wheel',e=>{if(e.target.closest('#bin,#cal'))return;e.preventDefault();
+  const kn=e.target.closest('.knob');
+  if(kn){const st=nodes.get(kn.closest('.bench-node').dataset.id),c=+kn.dataset.c;setKnob(st,c,st.v[c]-Math.sign(e.deltaY)*RG[st.rg[c]]/(e.shiftKey?1000:100));return}
+  const z0=pan.z,z1=cl(z0*Math.exp(-e.deltaY*.0015),.2,3);pan.x=e.clientX-(e.clientX-pan.x)*z1/z0;pan.y=e.clientY-(e.clientY-pan.y)*z1/z0;pan.z=z1},{passive:false});
+document.addEventListener('click',e=>{const t=e.target,b=t.closest('.bench-node');if(!b)return;const st=nodes.get(b.dataset.id),sw=t.closest('.rsw'),rg=t.closest('.rng');
+  if(sw){const i=+sw.dataset.k,n=st.d.c[i][2].split(' ').length;st.s[i]=(st.s[i]+(e.shiftKey?n-1:1))%n;uiC(st)}
+  if(rg){const c=+rg.dataset.c;st.rg[c]=(st.rg[c]+1)%4;setKnob(st,c,st.v[c])}});
+document.addEventListener('dblclick',e=>{const l=e.target.closest('.lcd');if(!l)return;const r=l.getBoundingClientRect();calOpen(nodes.get(l.closest('.bench-node').dataset.id),+l.dataset.c,r.right+10,r.top-20)});
+document.addEventListener('input',e=>{const t=e.target;if(t.classList.contains('tx'))nodes.get(t.closest('.bench-node').dataset.id).s[+t.dataset.k]=t.value});
+addEventListener('keydown',e=>{if(cal)return calKey(e);if(e.key=='Home'&&e.target.tagName!='INPUT')fit()});
+/* ============ PARTS BIN: tabs = registry groups (G), search box, Enter spawns first match ============ */
+const GR=[...new Set(Object.values(R).map(d=>d.g))];let tab='ALL';
+bin.innerHTML='<div class=bt1><u>BENCH</u><button data-a=demo>DEMO</button><button data-a=sheet>TEMPLATE SHEET</button><button data-a=fit>FIT</button><button data-a=clear>CLEAR</button>'
+  +'<u>PACK</u><button data-a=imp>IMPORT FOLDER</button><button data-a=impf>IMPORT FILES</button><button data-a=exp>EXPORT ZIP</button><input id=q placeholder="search parts" spellcheck=false>'
+  +['ALL',...GR].map(g=>`<button data-tab=${g}>${g}</button>`).join('')+'</div><div class=bt2>'
+  +Object.values(R).filter(d=>!d.k.startsWith('sink')).map(d=>`<button data-k=${d.k} data-g=${d.g} title="${d.t}">${d.k}</button>`).join('')+'</div>';
+const qi=bin.querySelector('#q'),pb=[...bin.querySelectorAll('.bt2 button')];
+const binF=()=>{const q=qi.value.trim().toLowerCase();pb.forEach(b=>b.hidden=!((tab=='ALL'||b.dataset.g==tab)&&(!q||b.dataset.k.includes(q)||b.title.toLowerCase().includes(q))));
+  bin.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab==tab))};
+const spawnAt=k=>{const c=toW(W/2,(H-bin.offsetHeight)/2),j=()=>(Math.random()-.5)*60;spawn(k,c.x-108+j(),c.y-60+j())};
+qi.oninput=binF;qi.onkeydown=e=>{e.stopPropagation();if(e.key=='Enter'){const b=pb.find(b=>!b.hidden);if(b)spawnAt(b.dataset.k)}if(e.key=='Escape'){qi.value='';binF();qi.blur()}};
+binF();
+bin.onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.tab){tab=b.dataset.tab;binF()}
+  else if(b.dataset.k)spawnAt(b.dataset.k)
+  else({demo,sheet,fit,clear,imp:()=>impPick(0),impf:()=>impPick(1),exp:expZip})[b.dataset.a]()};
+</script>
+<script>
+/* ===== CALIBRATOR: 7-segment number entry ===== */
+const SG='1110111 0010010 1011101 1011011 0111010 1101011 1101111 1010010 1111111 1111011'.split(' '),
+  SR=[[2,0,8,2],[0,2,2,8],[10,2,2,8],[2,10,8,2],[0,12,2,8],[10,12,2,8],[2,20,8,2]],
+  dgs=i=>`<svg class=dg data-i=${i} viewBox="0 0 12 22">`+SR.map(r=>`<rect x=${r[0]} y=${r[1]} width=${r[2]} height=${r[3]}></rect>`).join('')+'</svg>',
+  calEl=document.createElement('div');
+calEl.id='cal';calEl.hidden=true;document.body.appendChild(calEl);
+const cname=(st,c)=>c<(st.d.vo||0)?'V'+(c+1):st.d.kn[c-(st.d.vo||0)][0];
+function calOpen(st,c,x,y){
+  if(cal)calClose(true);
+  cal={st,c,v0:st.v[c],rg0:st.rg[c],d:[],neg:0,act:3,typed:0,fm:0,fi:0};calLoad();
+  calEl.innerHTML=`<h6><span>CALIBRATOR</span><span>${st.d.t} / ${cname(st,c)}</span></h6><div class=win>${dgs('s')}${[0,1,2,3].map(i=>dgs(i)).join('')}<i class=dp></i>${[4,5,6,7].map(i=>dgs(i)).join('')}</div><div class=bt><button data-a=ok>OK</button><button data-a=esc>ESC</button></div>`;
+  calEl.hidden=false;calEl.style.left=Math.max(8,Math.min(x,W-calEl.offsetWidth-8))+'px';calEl.style.top=Math.max(8,Math.min(y,H-calEl.offsetHeight-8))+'px';calDraw()}
+function calLoad(){const v=cal.st.v[cal.c],a=Math.abs(v);let n=Math.floor(a),f=Math.round((a-n)*1e4);if(f>=1e4){n++;f=0}cal.neg=v<0?1:0;
+  cal.d=[...String(n%1e4).padStart(4,'0'),...String(f).padStart(4,'0')].map(Number)}
+function calApply(){const d=cal.d,v=(cal.neg?-1:1)*(+d.slice(0,4).join('')+ +d.slice(4).join('')/1e4);let r=0;while(r<3&&Math.abs(v)>RG[r])r++;
+  cal.st.rg[cal.c]=Math.max(cal.st.rg[cal.c],r);setKnob(cal.st,cal.c,v);if(Math.abs(cal.st.v[cal.c]-v)>1e-9)calLoad();calDraw()}
+function calDraw(){calEl.querySelectorAll('.dg').forEach(g=>{const i=g.dataset.i,p=i=='s'?(cal.neg?'0001000':'0000000'):SG[cal.d[i]];
+  g.querySelectorAll('rect').forEach((r,k)=>r.classList.toggle('on',p[k]=='1'));g.classList.toggle('act',i==cal.act)})}
+function calClose(keep){if(!cal)return;if(!keep){cal.st.rg[cal.c]=cal.rg0;setKnob(cal.st,cal.c,cal.v0)}cal=null;calEl.hidden=true}
+function calKey(e){const k=e.key;e.preventDefault();
+  const clr=()=>{if(!cal.typed){cal.d=[0,0,0,0,0,0,0,0];cal.typed=1;cal.fm=0;cal.fi=0}};
+  if(/^[0-9]$/.test(k)){clr();if(!cal.fm)cal.d.splice(0,4,...cal.d.slice(1,4),+k);else if(cal.fi<4)cal.d[4+cal.fi++]=+k}
+  else if(k=='.'){clr();cal.fm=1;cal.fi=0}
+  else if(k=='-')cal.neg^=1;
+  else if(k=='Backspace'){if(cal.fm){if(cal.fi)cal.d[4+--cal.fi]=0;else cal.fm=0}else cal.d.splice(0,4,0,...cal.d.slice(0,3))}
+  else if(k=='Enter')return calClose(true);
+  else if(k=='Escape')return calClose(false);
+  else if(k=='ArrowLeft')cal.act=Math.max(0,cal.act-1);
+  else if(k=='ArrowRight')cal.act=Math.min(7,cal.act+1);
+  else if(k=='ArrowUp'||k=='ArrowDown')cal.d[cal.act]=(cal.d[cal.act]+(k=='ArrowUp'?1:9))%10;
+  else return;
+  calApply()}
+calEl.addEventListener('mousedown',e=>{const b=e.target.closest('button'),g=e.target.closest('.dg');
+  if(b)return calClose(b.dataset.a=='ok');
+  if(g){if(g.dataset.i=='s'){cal.neg^=1;calApply()}else{cal.act=+g.dataset.i;cd={acc:0};calDraw()}}e.preventDefault()});
+calEl.addEventListener('wheel',e=>{const g=e.target.closest('.dg');e.preventDefault();if(!g||g.dataset.i=='s')return;const i=cal.act=+g.dataset.i;cal.d[i]=(cal.d[i]-Math.sign(e.deltaY)+10)%10;calApply()},{passive:false});
+
+</script>
+<script>
+/* ===== DEMO + TEMPLATE SHEET ===== */
+const TP=['olive','slate','bakelite','dark','bare','rack','pcb','tin','wood','gb','beeper','cardboard','hazard'];
+function sheet(){clear();TP.forEach((t,i)=>{const x=i%5*270,y=Math.floor(i/5)*590,s=spawn('sink',x,y,t),c=spawn('sinkc',x,y+s.h+24,t);
+  s.el.querySelector('.node-title').textContent='tpl-'+t;s.el.querySelector('.node-model').textContent='TPL-'+String(i+1).padStart(2,'0')});
+  fit();nodes.forEach(put)}
+function demo(){clear();
+  const VA=spawn('volt5',0,0),VS=spawn('volt6',0,300),VB=spawn('volt5',0,650),ID=spawn('id',330,0),NO=spawn('noise',330,125),
+    P1=spawn('spline_point',330,430),P2=spawn('spline_point',330,640),GR=spawn('gradient',330,850),SP=spawn('spline',660,40),
+    AD=spawn('add',660,420),ML=spawn('mul',990,40),SQ=spawn('squeeze',990,300),CL=spawn('clamp',990,400),CA=spawn('cache',990,680),EX=spawn('export',990,880);
+  setV(VA,[.3,.6]);setV(VS,[-1,-.6,1,.8,.5,.5]);setV(VB,[-64,320,1,-1,0],[2,3,0,0,0]);GR.s[0]=1;uiC(GR);setKnob(ML,0,.8);setKnob(CL,0,-.85);
+  fit();nodes.forEach(put);
+  [[ID,0,NO,0],[VA,0,NO,1],[VA,1,NO,2],[VS,0,P1,0],[VS,1,P1,1],[VS,4,P1,2],[VS,2,P2,0],[VS,3,P2,1],[VS,5,P2,2],[NO,0,SP,0],[P1,0,SP,1],[P2,0,SP,2],
+   [VB,0,GR,0],[VB,1,GR,1],[VB,2,GR,2],[VB,3,GR,3],[SP,0,AD,0],[GR,0,AD,1],[AD,0,ML,0],[ML,0,SQ,0],[SQ,0,CL,0],[CL,0,CA,0],[CA,0,EX,0]].forEach(q=>plug(...q))}
+
+</script>
+<script>
+/* ===== EMIT: bench -> datapack files. Works on toGraph() output, never on the DOM or cable physics. =====
+ emit() -> {files:{path:obj}, warn:[...]}      expZip() downloads it as a pack.
+ Field names are the 26.3 ones (checked against the wiki changelog): argument->input, argument1/2->left/right, constant.argument->value, shift*.argument->noise.
+ Checked against the real 26.3 data (misode/mcmeta tag 26.3-data) and DeepSlate 0.27.3's parser: every field here matches. noise files are {base_octave, base_amplitude, octave_count, amplitude_modifiers} (NOT firstOctave/amplitudes).
+ TILING is left out while it is the default (vanilla files never write it). Not in vanilla, so only DeepSlate-checked: reciprocal, pow, round family, ore_vein.
+ Rules: unplugged port -> its default (or inline knob value). volt gen channel -> number. id label -> "ns:path" string.
+ Shared density node (2+ cables out of one jack) -> own file data/<ns>/worldgen/density_function/auto/*.json, referenced by id (HOIST=0 inlines copies).
+ noise_def -> own file in worldgen/noise (noise fields only take ids). FILE OUT -> data/<ns>/worldgen/<REGISTRY>/<path>.json */
+const HOIST=1,REG='density_function noise configured_feature placed_feature biome noise_settings'.split(' '),
+  PACK={pack:{description:'made with cgdps',min_format:121,max_format:121}}, /* 121 = data pack format of 26.3 */
+  FX={FROM_COORD:'from_coordinate',TO_COORD:'to_coordinate',SMEAR_MULT:'smear_scale_multiplier'},TX={constant:{ARGUMENT:'value'}},
+  OPT={noise:'SHIFT_X SHIFT_Y SHIFT_Z'}, /* optional fields: left out while unplugged and 0 */
+  fld=(k,l)=>(TX[k]||{})[l]||FX[l]||l.toLowerCase(),
+  say=t=>{const m=document.getElementById('msg');if(m)m.textContent=t};
+
+function toGraph(){
+  const ix=new Map([...nodes.keys()].map((k,i)=>[k,i]));
+  return{v:VERSION,
+    nodes:[...nodes.values()].map(n=>({id:ix.get(n.id),type:n.k,tpl:n.tp,x:Math.round(n.x),y:Math.round(n.y),v:n.v.slice(),rg:n.rg.slice(),s:n.s.slice()})),
+    cables:cables.map(c=>[ix.get(c.fromId),c.fromIdx,ix.get(c.toId),c.toIdx])}}
+
+function emit(g=toGraph()){
+  const N=g.nodes,files={},warn=[],inm={},outc={},H={},w=s=>warn.includes(s)||warn.push(s);
+  g.cables.forEach(([a,o,b,i])=>{inm[b+'.'+i]=[a,o];(outc[a+'.'+o]=outc[a+'.'+o]||[]).push(b)});
+  const ex=N.filter(n=>n.type=='export'),ns=((ex[0]||{s:[]}).s[0]||'').split(':')[0]||'cgdps',
+    path=(id,r)=>{const[a,b]=id.includes(':')?id.split(':'):['minecraft',id];return`data/${a}/worldgen/${r}/${b}.json`};
+  const KV=(n,j)=>{const d=R[n.type],k=d.kn[j],x=n.v[(d.vo||0)+j];return k[4]?KF[k[4]](x,n):x};
+  const ref=(id,reg,mk)=>{if(!(id in H)){const nm=`${ns}:auto/${N[id].type}_${id}`;H[id]=nm;files[path(nm,reg)]=mk()}return H[id]};
+  const P=(id,i)=>{const n=N[id],d=R[n.type],q=d.i[i],c=inm[id+'.'+i];
+    if(!c){const j=(d.kn||[]).findIndex(k=>k[1]==i);if(j>=0)return KV(n,j);
+      if(q.t=='i'||q.t=='in'){w(d.t+' '+q.l+' unplugged');return''}return q.t=='l'?[]:q.d}
+    let v=O(c[0],c[1]);if(v&&v._s)v=q.t=='fs'?v._s:{type:'minecraft:spline',spline:v._s};return v};
+  const list=id=>{const n=N[id],r=[];R[n.type].i.forEach((_,i)=>{if(inm[id+'.'+i])r.push(P(id,i))});return r};
+  const spl=id=>({coordinate:P(id,0),points:[1,2,3,4,5,6,7,8].filter(i=>inm[id+'.'+i]).map(i=>{const p=inm[id+'.'+i][0];return{location:P(p,0),value:P(p,1),derivative:P(p,2)}}).sort((a,b)=>a.location-b.location)});
+  const O=(id,o)=>{const n=N[id],d=R[n.type],k=n.type;
+    if(d.vo)return n.v[o];
+    if(k=='id')return n.s[0];
+    if(k=='noise_def')return ref(id,'noise',()=>{const m=P(id,2),o={base_octave:P(id,0),base_amplitude:P(id,1),octave_count:Math.max(1,m.length)};if(m.length)o.amplitude_modifiers=m;return o});
+    if(k.startsWith('patch'))return list(id);
+    if(d.sp)return{_s:spl(id)};
+    if(k=='spline_point'||k=='pair'){w(d.t+' output used as a plain value');return 0}
+    return HOIST&&(outc[id+'.'+o]||[]).length>1?ref(id,'density_function',()=>node(id)):node(id)};
+  const node=id=>{const n=N[id],d=R[n.type],k=n.type,o={type:'minecraft:'+k};
+    if(k=='distance_to_point')o.point=[0,1,2].map(i=>P(id,i));
+    else d.i.forEach((q,i)=>{if(OPT[k]&&OPT[k].includes(q.l)&&!inm[id+'.'+i]&&!P(id,i))return;o[fld(k,q.l)]=P(id,i)});
+    (d.c||[]).forEach((c,j)=>{if(c[0]=='sw'&&c[1]!='MODE'&&!(c[1]=='TILING'&&!n.s[j]))o[c[1].toLowerCase()]=c[2].split(' ')[n.s[j]]});
+    (d.kn||[]).forEach((q,j)=>{if(q[1]<0)o[q[0].toLowerCase()]=KV(n,j)});
+    if(k=='clamp'&&o.min>o.max)w('CLAMP min is above max');
+    return o};
+  ex.forEach(n=>{const id=n.s[0],reg=REG[n.s[1]];if(!id)return w('FILE OUT has no id');
+    if(!inm[n.id+'.0'])return w(id+': FILE OUT unplugged');
+    let v=P(n.id,0);
+    if(reg=='noise'&&typeof v=='string'&&files[path(v,'noise')]){const pp=path(v,'noise');v=files[pp];delete files[pp]}
+    if(reg=='density_function'&&typeof v=='string')w(id+': a density file cannot be a bare id');
+    files[path(id,reg)]=v});
+  if(!ex.length)w('no FILE OUT on the bench: nothing to write');
+  files['pack.mcmeta']=PACK;
+  return{files,warn}}
+
+/* store-only zip, no deps */
+function zip(files){const E=new TextEncoder(),T=new Uint32Array(256).map((_,n)=>{for(let k=0;k<8;k++)n=n&1?0xEDB88320^n>>>1:n>>>1;return n>>>0}),
+  crc=b=>{let c=-1;for(const x of b)c=T[(c^x)&255]^c>>>8;return(c^-1)>>>0},u2=v=>[v&255,v>>8&255],u4=v=>[v&255,v>>8&255,v>>16&255,v>>24&255],out=[],cen=[];let off=0;
+  const e=Object.entries(files);
+  for(const[n,t]of e){const nm=E.encode(n),d=E.encode(t),c=crc(d),
+    h=[0x50,0x4b,3,4,...u2(20),...u2(0x800),0,0,0,0,...u2(0x21),...u4(c),...u4(d.length),...u4(d.length),...u2(nm.length),0,0];
+    out.push(new Uint8Array(h),nm,d);
+    cen.push(new Uint8Array([0x50,0x4b,1,2,...u2(20),...u2(20),...u2(0x800),0,0,0,0,...u2(0x21),...u4(c),...u4(d.length),...u4(d.length),...u2(nm.length),0,0,0,0,0,0,0,0,...u4(0),...u4(off)]),nm);
+    off+=h.length+nm.length+d.length}
+  const cs=cen.reduce((a,b)=>a+b.length,0);
+  return new Blob([...out,...cen,new Uint8Array([0x50,0x4b,5,6,0,0,0,0,...u2(e.length),...u2(e.length),...u4(cs),...u4(off),0,0])],{type:'application/zip'})}
+function expZip(){const{files,warn}=emit(),o={};for(const k in files)o[k]=JSON.stringify(files[k],null,2);
+  const a=document.createElement('a');a.href=URL.createObjectURL(zip(o));a.download='cgdps-pack.zip';a.click();
+  say(Object.keys(files).length-1+' files exported'+(warn.length?' | WARN: '+warn.join('; '):''));warn.forEach(x=>console.warn(x))}
+</script>
+<script>
+/* ===== IMPORT: datapack files -> bench. =====
+ fromGraph(g)  restore a toGraph() snapshot (layout, templates, knobs; also the future undo/save format)
+ fromJSON(map) {path: parsed json} -> bench. density_function + noise files only for now (the rest: TODO with the registry).
+ Numbers that have no knob/default home get a voltage-gen channel. A string where a density goes becomes an ID LABEL (a named reference).
+ Layout is columns by depth from each FILE OUT (leftward), voltage gens in the far left column. */
+function fromGraph(g){
+  clear();const m=g.nodes.map(q=>{const n=spawn(q.type,q.x,q.y,q.tpl);n.v=q.v.slice();n.rg=q.rg.slice();n.s=q.s.slice();
+    for(let i=0;i<n.v.length;i++)uiV(n,i);uiC(n);n.h=n.el.offsetHeight;return n});
+  fit();nodes.forEach(put);
+  g.cables.forEach(([a,o,b,i])=>plug(m[a],o,m[b],i))}
+
+const setRaw=(st,c,v)=>{st.v[c]=v;let r=0;while(r<3&&Math.abs(v)>RG[r])r++;st.rg[c]=r;uiV(st,c)};
+function fromJSON(map){
+  clear();const L=[],warn=[],w=s=>warn.includes(s)||warn.push(s);let FN,vc,vn_,yb=0,all=[];
+  const mk=(t,dp)=>{const s=spawn(t,0,0);s.dp=dp;FN.push(s);return s},
+    volt=v=>{if(!vc||vn_==6){vc=mk('volt6',1e3);vn_=0}setRaw(vc,vn_,v);return[vc,vn_++]};
+  function feed(st,i,val,dp,force){const q=st.d.i[i];if(val==null)return;
+    if(typeof val=='number'){const kj=(st.d.kn||[]).findIndex(k=>k[1]==i);
+      if(kj>=0)return setRaw(st,(st.d.vo||0)+kj,val);
+      if(val===q.d&&!force)return;const[vs,c]=volt(val);L.push([vs,c,st,i]);return}
+    if(typeof val=='string'){const n=mk('id',dp+1);n.s[0]=val;uiC(n);L.push([n,0,st,i]);return}
+    if(Array.isArray(val)){if(val.length>8)w('list longer than 8 truncated');const pb=mk(val.length>4?'patch8':'patch4',dp+1);
+      val.slice(0,8).forEach((x,j)=>feed(pb,j,x,dp+1,1));L.push([pb,0,st,i]);return}
+    if(typeof val=='object'){const r=expr(val,dp+1);if(r)L.push([r[0],r[1],st,i])}}
+  function spl(o,dp){const st=mk('spline',dp);feed(st,0,o.coordinate,dp);
+    (o.points||[]).slice(0,8).forEach((p,j)=>{const pt=mk('spline_point',dp+1);feed(pt,0,p.location,dp+1);feed(pt,1,p.value,dp+1);feed(pt,2,p.derivative,dp+1);L.push([pt,0,st,1+j])});
+    if((o.points||[]).length>8)w('spline with more than 8 points truncated');return[st,0]}
+  function expr(o,dp){
+    if(typeof o=='number'){const s=mk('constant',dp);feed(s,0,o,dp);return[s,0]}
+    if(!o.type&&o.points)return spl(o,dp);
+    const t=String(o.type||'').replace('minecraft:','');
+    if(t=='spline')return spl(o.spline,dp);
+    const d=R[t];if(!d||d.p!='density'||d.vo){w('unknown type '+o.type);return null}
+    const st=mk(t,dp);
+    if(t=='distance_to_point')(o.point||[]).forEach((x,i)=>feed(st,i,x,dp));
+    else d.i.forEach((q,i)=>feed(st,i,o[fld(t,q.l)],dp));
+    (d.c||[]).forEach((c,j)=>{if(c[0]=='sw'&&c[1]!='MODE'){const x=c[2].split(' ').indexOf(o[c[1].toLowerCase()]);if(x>=0)st.s[j]=x}});uiC(st);
+    (d.kn||[]).forEach((q,j)=>{if(q[1]<0&&typeof o[q[0].toLowerCase()]=='number')setRaw(st,(d.vo||0)+j,o[q[0].toLowerCase()])});
+    return[st,0]}
+  const idOf=p=>{const m=p.match(/data\/([^/]+)\/worldgen\/(density_function|noise)\/(.+)\.json$/);return m&&[m[1]+':'+m[3],m[2]]};
+  for(const[p,o]of Object.entries(map)){const f=idOf(p);if(!f)continue;FN=[];vc=0;
+    const ex=mk('export',0);ex.s[0]=f[0];ex.s[1]=REG.indexOf(f[1]);uiC(ex);
+    if(f[1]=='noise'){const nd=mk('noise_def',1),m=o.amplitude_modifiers||(o.octave_count>1?Array(o.octave_count).fill(1):null);feed(nd,0,o.base_octave,1);feed(nd,1,o.base_amplitude,1);feed(nd,2,m,1);L.push([nd,0,ex,0])}
+    else{const r=expr(o,1);if(r)L.push([r[0],r[1],ex,0])}
+    const mx=Math.max(...FN.filter(n=>n.dp<1e3).map(n=>n.dp)),cur={};
+    FN.forEach(n=>{n.w=n.el.offsetWidth;n.h=n.el.offsetHeight;if(n.dp>=1e3)n.dp=mx+1;n.x=-n.dp*330;n.y=yb+(cur[n.dp]||0);cur[n.dp]=(cur[n.dp]||0)+n.h+30});
+    yb+=Math.max(...Object.values(cur))+60;all.push(...FN)}
+  fit();nodes.forEach(put);L.forEach(([a,o,b,i])=>plug(a,o,b,i));
+  say(all.length+' nodes'+(warn.length?' | WARN: '+warn.join('; '):''));warn.forEach(x=>console.warn(x));return warn}
+
+/* pick a folder (pack root) or loose .json files */
+function impPick(loose){const i=document.createElement('input');i.type='file';i.multiple=true;if(!loose)i.webkitdirectory=true;
+  i.onchange=async()=>{const m={};for(const f of i.files){if(!f.name.endsWith('.json'))continue;try{m[f.webkitRelativePath||'data/cgdps/worldgen/density_function/'+f.name]=JSON.parse(await f.text())}catch(e){console.warn(f.name,e)}}
+    fromJSON(m)};i.click()}
+</script>
+<script>
+demo();
+(function loop(ts){step();tick(ts/1000);draw();requestAnimationFrame(loop)})(0)
+</script>
+</body>
+</html>
