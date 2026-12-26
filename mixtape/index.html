@@ -91,12 +91,7 @@ textarea{height:300px;font-size:11px}label button{margin:0}
  <span class="scrub">x<button data-for="cx" data-d="-64">−</button><input type="number" id="cx" step="64" title="drag left or right to scrub (shift = fine)"><button data-for="cx" data-d="64">+</button></span><span class="scrub">z<button data-for="cz" data-d="-64">−</button><input type="number" id="cz" step="64" title="drag left or right to scrub (shift = fine)"><button data-for="cz" data-d="64">+</button></span>
  <label>seed<input type="text" id="seed" spellcheck="false"></label><button id="roll" title="new random seed">reroll seed</button><button id="rollb">reroll B</button><button id="look" title="switch between the smooth surface and cubes">view: smooth</button></div><div id="note"></div></div>
 <aside>
-<section class="rack thin"><button id="savep">save</button><button id="loadp">upload</button><select id="demos"><option value="">demos</option></select><button id="opensettings">settings</button><input type="file" id="pfile" accept=".json,.txt" hidden><div id="said" class="help"></div><div id="err"></div></section>
-<section class="rack">
- <div class="row"><select id="how"><option value="slider">slider</option><option value="x">along x</option><option value="z">along z</option><option value="center">circle</option><option value="patches">noise</option></select><input type="range" id="mix" min="0" max="1" step="any" value="0.5"></div>
- <div class="row" id="slots"></div>
- <div class="row three"><button id="savet">save</button><button id="loadt">upload</button><button id="pastet">paste</button><button id="copyt">copy</button><button id="clone">clone</button><button id="del">delete</button></div>
- <div class="row"><select id="tdemos"><option value="">table demos</option></select></div><input type="file" id="tfile" accept=".json,.txt" hidden></section>
+<section class="rack thin"><button id="loadt">upload</button><button id="pastet">paste</button><button id="copyt">copy</button><button id="opensettings">settings</button><input type="file" id="tfile" accept=".json,.txt" hidden><div id="said" class="help"></div><div id="err"></div></section>
 <section class="rack"><h2>curve</h2><svg id="plot" class="well"></svg>
  <div class="point"><span id="at">no point picked</span><span class="vbox">value <span class="scrub"><button data-v="pval" data-d="-0.05">−</button><input type="number" id="pval" step="0.05" title="drag up or down to scrub (shift = fine)"><button data-v="pval" data-d="0.05">+</button></span></span><span class="vbox">derivative <span class="scrub"><button data-v="pder" data-d="-0.1">−</button><input type="number" id="pder" step="0.1" title="drag up or down to scrub (shift = fine)"><button data-v="pder" data-d="0.1">+</button></span></span></div>
  <div class="help">drag point: move · scroll on point: derivative (shift = fine) · right-click: delete · double-click: add<br>drag background: pan · scroll background: zoom</div>
@@ -120,10 +115,6 @@ textarea{height:300px;font-size:11px}label button{margin:0}
 <script>
 const $=id=>document.getElementById(id);
 const START={type:'minecraft:spline',spline:{coordinate:'input',points:[{location:-1,value:-1,derivative:1},{location:-0.5,value:-0.5,derivative:1},{location:0,value:0,derivative:1},{location:0.5,value:0.5,derivative:1},{location:1,value:1,derivative:1}]}};
-const DEMOS={},TABLE_DEMOS={};
-/* the old girl. type tree into the seed box. */
-const HER={"type":"minecraft:sub","left":{"type":"minecraft:spline","spline":{"coordinate":{"type":"minecraft:gradient","axis":"y","from_coordinate":0,"to_coordinate":256,"from_value":0,"to_value":256},"points":[{"location":60,"value":-4,"derivative":0},{"location":64,"value":9,"derivative":-1},{"location":74,"value":5.5,"derivative":0},{"location":120,"value":4,"derivative":0},{"location":160,"value":2.7,"derivative":0},{"location":192,"value":1.6,"derivative":0},{"location":198,"value":-4,"derivative":0}]}},"right":{"type":"minecraft:sqrt","input":{"type":"minecraft:add","left":{"type":"minecraft:square","input":{"type":"minecraft:sub","left":{"type":"minecraft:abs","input":{"type":"minecraft:sub","left":{"type":"minecraft:abs","input":{"type":"minecraft:gradient","axis":"x","from_coordinate":-256,"to_coordinate":256,"from_value":-256,"to_value":256}},"right":{"type":"minecraft:spline","spline":{"coordinate":{"type":"minecraft:gradient","axis":"y","from_coordinate":0,"to_coordinate":256,"from_value":0,"to_value":256},"points":[{"location":96,"value":0,"derivative":0},{"location":136,"value":28,"derivative":0.7}]}}}},"right":{"type":"minecraft:spline","spline":{"coordinate":{"type":"minecraft:gradient","axis":"y","from_coordinate":0,"to_coordinate":256,"from_value":0,"to_value":256},"points":[{"location":138,"value":0,"derivative":0},{"location":170,"value":12,"derivative":0.38}]}}}},"right":{"type":"minecraft:square","input":{"type":"minecraft:sub","left":{"type":"minecraft:abs","input":{"type":"minecraft:sub","left":{"type":"minecraft:abs","input":{"type":"minecraft:gradient","axis":"z","from_coordinate":-256,"to_coordinate":256,"from_value":-256,"to_value":256}},"right":{"type":"minecraft:spline","spline":{"coordinate":{"type":"minecraft:gradient","axis":"y","from_coordinate":0,"to_coordinate":256,"from_value":0,"to_value":256},"points":[{"location":116,"value":0,"derivative":0},{"location":150,"value":20,"derivative":0.59}]}}}},"right":{"type":"minecraft:spline","spline":{"coordinate":{"type":"minecraft:gradient","axis":"y","from_coordinate":0,"to_coordinate":256,"from_value":0,"to_value":256},"points":[{"location":156,"value":0,"derivative":0},{"location":190,"value":9,"derivative":0.26}]}}}}}}};
-let guest=false;
 /* ---- text: one spline point per line ---- */
 function dump(o,ind=''){
  if(Array.isArray(o))return'[\n'+o.map(v=>ind+'  '+dump(v,ind+'  ')).join(',\n')+'\n'+ind+']';
@@ -141,7 +132,7 @@ function perlin(seed,cell){const P=new Uint8Array(512);let r=seed>>>0||1;const r
  const ox=rnd()*256,oz=rnd()*256,dot=(h,x,z)=>{const a=h*.0245437;return Math.cos(a)*x+Math.sin(a)*z},f=t=>t*t*t*(t*(t*6-15)+10);
  return(x,z)=>{x=x/cell+ox;z=z/cell+oz;const i=Math.floor(x),j=Math.floor(z),u=x-i,v=z-j,I=i&255,J=j&255,
   a=dot(P[P[I]+J],u,v),b=dot(P[P[I+1]+J],u-1,v),c=dot(P[P[I]+J+1],u,v-1),d=dot(P[P[I+1]+J+1],u-1,v-1),p=a+f(u)*(b-a),q=c+f(u)*(d-c);return 1.41*(p+f(v)*(q-p))}}
-let B={seed:'1',x:0,z:0,yb:1,sa:.016,sb:.024},NA,NB,made='',field;try{Object.assign(B,JSON.parse(localStorage.getItem('spline_viewer_b')))}catch{}
+let B={seed:'1',x:0,z:0,yb:1,sa:.016,sb:.024},NA,NB,made='',field;
 /* a typed word becomes a seed the way Minecraft does it (Java string hash) */
 /* every vanilla noise's settings, 26.3 */
 const NOISES={"aquifer_barrier":{"base_amplitude":0.955388882960065,"base_octave":-3},"aquifer_fluid_level_floodedness":{"base_amplitude":0.955388882960065,"base_octave":-7},"aquifer_fluid_level_spread":{"base_amplitude":0.955388882960065,"base_octave":-5},"aquifer_lava":{"base_amplitude":0.955388882960065,"base_octave":-1},"badlands_pillar":{"base_amplitude":0.939546696581729,"base_octave":-2,"octave_count":4},"badlands_pillar_roof":{"base_amplitude":0.955388882960065,"base_octave":-8},"badlands_surface":{"base_amplitude":0.9381732587751008,"base_octave":-6,"octave_count":3},"calcite":{"base_amplitude":0.939546696581729,"base_octave":-9,"octave_count":4},"cave_cheese":{"amplitude_modifiers":[0.5,1.0,2.0,1.0,2.0,1.0,0.0,2.0,0.0],"base_amplitude":0.8361300524356068,"base_octave":-8,"octave_count":9},"cave_entrance":{"amplitude_modifiers":[0.4,0.5,1.0],"base_amplitude":0.8500634887071167,"base_octave":-7,"octave_count":3},"cave_layer":{"base_amplitude":0.955388882960065,"base_octave":-8},"clay_bands_offset":{"base_amplitude":0.955388882960065,"base_octave":-8},"continentalness":{"amplitude_modifiers":[1.0,1.0,2.0,2.0,2.0,1.0,1.0,1.0,1.0],"base_amplitude":0.8880832896205223,"base_octave":-9,"octave_count":9},"continentalness_large":{"amplitude_modifiers":[1.0,1.0,2.0,2.0,2.0,1.0,1.0,1.0,1.0],"base_amplitude":0.8880832896205223,"base_octave":-11,"octave_count":9},"erosion":{"amplitude_modifiers":[1.0,1.0,0.0,1.0,1.0],"base_amplitude":1.063180125160734,"base_octave":-9,"octave_count":5},"erosion_large":{"amplitude_modifiers":[1.0,1.0,0.0,1.0,1.0],"base_amplitude":1.063180125160734,"base_octave":-11,"octave_count":5},"gravel":{"base_amplitude":0.939546696581729,"base_octave":-8,"octave_count":4},"gravel_layer":{"amplitude_modifiers":[1.0,1.0,1.0,1.0,0.0,0.0,0.0,0.0,0.013333333333333334],"base_amplitude":1.0569606747151457,"base_octave":-8,"octave_count":9},"ice":{"base_amplitude":0.939546696581729,"base_octave":-4,"octave_count":4},"iceberg_pillar":{"base_amplitude":0.939546696581729,"base_octave":-6,"octave_count":4},"iceberg_pillar_roof":{"base_amplitude":0.955388882960065,"base_octave":-3},"iceberg_surface":{"base_amplitude":0.9381732587751008,"base_octave":-6,"octave_count":3},"jagged":{"base_amplitude":1.0383104856073737,"base_octave":-16,"octave_count":16},"nether_state_selector":{"base_amplitude":0.955388882960065,"base_octave":-4},"nether_wart":{"amplitude_modifiers":[1.0,0.0,0.0,0.9],"base_amplitude":1.3827102115748344,"base_octave":-3,"octave_count":4},"netherrack":{"amplitude_modifiers":[1.0,0.0,0.0,0.35],"base_amplitude":1.4659491761370222,"base_octave":-3,"octave_count":4},"noodle":{"base_amplitude":0.955388882960065,"base_octave":-8},"noodle_ridge_a":{"base_amplitude":0.955388882960065,"base_octave":-7},"noodle_ridge_b":{"base_amplitude":0.955388882960065,"base_octave":-7},"noodle_thickness":{"base_amplitude":0.955388882960065,"base_octave":-8},"offset":{"amplitude_modifiers":[1.0,1.0,1.0,0.0],"base_amplitude":0.9381732587751005,"base_octave":-3,"octave_count":4},"ore_gap":{"base_amplitude":0.955388882960065,"base_octave":-5},"ore_vein_a":{"base_amplitude":0.955388882960065,"base_octave":-7},"ore_vein_b":{"base_amplitude":0.955388882960065,"base_octave":-7},"ore_veininess":{"base_amplitude":0.955388882960065,"base_octave":-8},"packed_ice":{"base_amplitude":0.939546696581729,"base_octave":-7,"octave_count":4},"patch":{"amplitude_modifiers":[1.0,0.0,0.0,0.0,0.0,0.013333333333333334],"base_amplitude":1.637127519350388,"base_octave":-5,"octave_count":6},"pillar":{"base_amplitude":0.9494731054427981,"base_octave":-7,"octave_count":2},"pillar_rareness":{"base_amplitude":0.955388882960065,"base_octave":-8},"pillar_thickness":{"base_amplitude":0.955388882960065,"base_octave":-8},"powder_snow":{"base_amplitude":0.939546696581729,"base_octave":-6,"octave_count":4},"ridge":{"amplitude_modifiers":[1.0,2.0,1.0,0.0,0.0,0.0],"base_amplitude":0.9147152149950137,"base_octave":-7,"octave_count":6},"small_patch":{"amplitude_modifiers":[3.0],"base_amplitude":0.955388882960065,"base_octave":-3},"soul_sand_layer":{"amplitude_modifiers":[1.0,1.0,1.0,1.0,0.0,0.0,0.0,0.0,0.013333333333333334],"base_amplitude":1.0569606747151457,"base_octave":-8,"octave_count":9},"spaghetti_2d":{"base_amplitude":0.955388882960065,"base_octave":-7},"spaghetti_2d_elevation":{"base_amplitude":0.955388882960065,"base_octave":-8},"spaghetti_2d_modulator":{"base_amplitude":0.955388882960065,"base_octave":-11},"spaghetti_2d_thickness":{"base_amplitude":0.955388882960065,"base_octave":-11},"spaghetti_3d_1":{"base_amplitude":0.955388882960065,"base_octave":-7},"spaghetti_3d_2":{"base_amplitude":0.955388882960065,"base_octave":-7},"spaghetti_3d_rarity":{"base_amplitude":0.955388882960065,"base_octave":-11},"spaghetti_3d_thickness":{"base_amplitude":0.955388882960065,"base_octave":-8},"spaghetti_roughness":{"base_amplitude":0.955388882960065,"base_octave":-5},"spaghetti_roughness_modulator":{"base_amplitude":0.955388882960065,"base_octave":-8},"sulfur_cave_gradient":{"amplitude_modifiers":[1.0,0.0,1.0],"base_amplitude":1.1817507833955654,"base_octave":-5,"octave_count":3},"surface":{"base_amplitude":0.9381732587751008,"base_octave":-6,"octave_count":3},"surface_secondary":{"amplitude_modifiers":[1.0,1.0,0.0,1.0],"base_amplitude":1.0582769165096106,"base_octave":-6,"octave_count":4},"surface_swamp":{"base_amplitude":0.955388882960065,"base_octave":-2},"temperature":{"amplitude_modifiers":[1.5,0.0,1.0,0.0,0.0,0.0],"base_amplitude":1.2453007926713473,"base_octave":-10,"octave_count":6},"temperature_large":{"amplitude_modifiers":[1.5,0.0,1.0,0.0,0.0,0.0],"base_amplitude":1.2453007926713473,"base_octave":-12,"octave_count":6},"vegetation":{"amplitude_modifiers":[1.0,1.0,0.0,0.0,0.0,0.0],"base_amplitude":0.9494731054427978,"base_octave":-8,"octave_count":6},"vegetation_large":{"amplitude_modifiers":[1.0,1.0,0.0,0.0,0.0,0.0],"base_amplitude":0.9494731054427978,"base_octave":-10,"octave_count":6}};
@@ -152,7 +143,7 @@ NA=(x,z)=>field((x+B.x)*B.sa,lift,(z+B.z)*B.sa);NB=(x,z)=>field((x+B.x)*B.sb,B.y
 let lift=0;  /* warp y: shift_y on the noise being read as input */
 const NP=perlin(5,90);seed();
 const WORLD={seed:'seed',cx:'x',cz:'z'};
-let inject={on:false,fn:null};try{Object.assign(inject,JSON.parse(localStorage.getItem('spline_viewer_inject')))}catch{}
+let inject={on:false,fn:null};
 const NOB={before:0,after:0,warp:0,warpz:0,warpy:0},route=o=>Object.assign({},NOB,o&&o.b);
 const mainInput=()=>isSpline(root)?(root.spline||root).coordinate:null;
 let root=structuredClone(START),slots=[root],cur=0,wires={},yaw=.7,pitch=.6,zoom=1,panx=0,pany=0,G;
@@ -201,38 +192,33 @@ function ev(n){
   return map(i=>{const c=ax==='y'?y:((ax==='x'?i%N:i/N|0)+.5)*W/N-W/2+(ax==='x'?B.x:B.z);let u=(c-c0)/(c1-c0);
    if(n.tiling==='repeat')u-=Math.floor(u);else if(n.tiling==='mirrored_repeat'){u=((u%2)+2)%2;if(u>1)u=2-u}else u=Math.min(1,Math.max(0,u));return v0+u*(v1-v0)})}
  throw Error('this viewer does not know the type "'+t+'"')}
-/* each table is evaluated, then neighbours are lerped: A-B-C-D along the fade */
-function faded(){
- const{N,xs}=G,how=$('how').value,m=+$('mix').value,top=slots.length-1,len=N*N,R=slots.map(route),pos=new Float32Array(len);
- G.route=null;const made=injected();G.deep=made!==null&&!!usesY(made);G.inj=made!==null?ev(made):Float32Array.from({length:len},(_,i)=>SOURCES['noise B'](xs[i%N],G.yn,xs[i/N|0]));
- G.route={};for(const key in NOB)G.route[key]=new Float32Array(len);
- for(let i=0;i<len;i++){const x=xs[i%N],z=xs[i/N|0];
-  let t=!top?0:how==='slider'?m:how==='x'?(x+1)/2:how==='z'?(z+1)/2:how==='center'?Math.hypot(x,z):.5+NP(x*G.width/2,z*G.width/2);
-  t=pos[i]=Math.min(1,Math.max(0,t))*top;const k=Math.max(0,Math.min(top-1,t|0)),f=t-k;
-  for(const key in NOB)G.route[key][i]=top?R[k][key]+f*(R[k+1][key]-R[k][key]):R[0][key]}
- const res=slots.map(ev),out=new Float32Array(len),after=G.route.after;
- for(let i=0;i<len;i++){const t=pos[i],k=Math.max(0,Math.min(top-1,t|0)),f=t-k;out[i]=top?res[k][i]+f*(res[k+1][i]-res[k][i]):res[0][i];
-  if(after[i])out[i]+=after[i]*G.inj[i]}
+/* only the track being edited is drawn; its knobs say where noise B goes */
+function drawn(){
+ const{N,xs}=G,R=route(root),len=N*N;
+ G.route=null;const made=injected();G.deep=made!==null&&!!usesY(made);G.inj=made!==null?ev(made):Float32Array.from({length:len},(_,i)=>NB(xs[i%N]*G.width/2,xs[i/N|0]*G.width/2));
+ G.route={};for(const key in NOB)G.route[key]=new Float32Array(len).fill(R[key]);
+ const out=Float32Array.from(ev(root)),after=G.route.after;
+ for(let i=0;i<len;i++)if(after[i])out[i]+=after[i]*G.inj[i];
  return out}
 /* ---- mesh ---- */
 let count=0,look=0,cube=0,blocky=false;  /* look: 0 smooth, 1 raw density, 2 cubes coloured by height */
 $('look').onclick=()=>{blocky=!blocky;$('look').textContent='view: '+(blocky?'blocks':'smooth');run()};
 function build(){
- const width=+$('width').value,deep=slots.some(usesY)||!!usesY(injected()),N=Math.min(width,deep?(guest?192:Math.min(width<=128?128:96,+$('detail').value)):+$('detail').value),xs=Float32Array.from({length:N},(_,i)=>(i+.5)/N*2-1),tall=1.2*256/width;let V=[];
+ const width=+$('width').value,deep=!!usesY(root)||!!usesY(injected()),N=Math.min(width,deep?(Math.min(width<=128?128:96,+$('detail').value)):+$('detail').value),xs=Float32Array.from({length:N},(_,i)=>(i+.5)/N*2-1),tall=1.2*256/width;let V=[];
  look=0;cube=0;
  const tri=(p,n,c)=>V.push(...p,...n,c);
  if(!deep&&blocky){
-  G={N,xs,y:64,yn:0,width,memo:new Map()};columns(faded(),N,width);
+  G={N,xs,y:64,yn:0,width,memo:new Map()};columns(drawn(),N,width);
  }else if(!deep){
-  G={N,xs,y:64,yn:0,width,memo:new Map()};const h=faded();let lo=1e9,hi=-1e9;for(const v of h){lo=Math.min(lo,v);hi=Math.max(hi,v)}
+  G={N,xs,y:64,yn:0,width,memo:new Map()};const h=drawn();let lo=1e9,hi=-1e9;for(const v of h){lo=Math.min(lo,v);hi=Math.max(hi,v)}
   if(!isFinite(lo+hi))throw Error('the result is not a finite number somewhere');
   const P=(i,j)=>[xs[i],h[j*N+i]*tall,xs[j]],nor=(i,j)=>{const a=Math.max(0,i-1),b=Math.min(N-1,i+1),c=Math.max(0,j-1),d=Math.min(N-1,j+1);
    return[-(h[j*N+b]-h[j*N+a])*tall/(xs[b]-xs[a]),1,-(h[d*N+i]-h[c*N+i])*tall/(xs[d]-xs[c])]};
   for(let j=0;j<N-1;j++)for(let i=0;i<N-1;i++)for(const[a,b]of[[0,0],[1,0],[0,1],[1,0],[1,1],[0,1]])tri(P(i+a,j+b),nor(i+a,j+b),h[(j+b)*N+i+a]);
   $('note').textContent=`height = the function's output\nlowest ${lo.toFixed(2)}  highest ${hi.toFixed(2)}  orange line = 0\n${width} blocks across${width>N?`, one sample per ${+(width/N).toFixed(1)} blocks (thin grooves get rough: raise resolution)`:''}`;
  }else{
-  const memo=new Map(),cell=width/N,heights=!slots.some(usesY),Y=Math.ceil((heights?320:256)/cell),stretch=1,solid=new Uint8Array(N*N*Y);let lo=Y,hi=-1,blocks=0;
-  const every=heights?Math.max(1,Math.min(4,Math.floor(.4/(B.sb*cell)))):1,done=new Map(),layer=y=>{let d=done.get(y);if(!d){G={N,xs,y:(y+.5)*cell,yn:(y+.5)*cell/128-1,width,memo};done.set(y,d=faded())}return d};
+  const memo=new Map(),cell=width/N,heights=!!!usesY(root),Y=Math.ceil((heights?320:256)/cell),stretch=1,solid=new Uint8Array(N*N*Y);let lo=Y,hi=-1,blocks=0;
+  const every=heights?Math.max(1,Math.min(4,Math.floor(.4/(B.sb*cell)))):1,done=new Map(),layer=y=>{let d=done.get(y);if(!d){G={N,xs,y:(y+.5)*cell,yn:(y+.5)*cell/128-1,width,memo};done.set(y,d=drawn())}return d};
   for(let y=0;y<Y;y++){const y0=y-y%every,y1=Math.min(Y-1,y0+every),p=layer(y0),q=y===y0?p:layer(y1),f=y===y0?0:(y-y0)/(y1-y0),d=f?p.map((v,i)=>v+f*(q[i]-v)):p;const drop=heights?((y+.5)*cell-63)/128-.7:0;for(let i=0;i<N*N;i++)if(d[i]>drop){solid[y*N*N+i]=1;blocks++;lo=Math.min(lo,y);hi=Math.max(hi,y)}}
   /* one face = 6 corners of 7 numbers, written straight into a float array */
   const s=2/N,mid=Math.round((lo+hi)/2),NN=N*N,F=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].map(n=>{const k=n[0]?0:n[1]?1:2,u=(k+1)%3,w=(k+2)%3;
@@ -348,7 +334,7 @@ function addPoint(x,y){const P=points(),X=snap(x);if(P.some(p=>p.location===X))r
   Q.push({location:X,value:Q===P?snap(y):own,derivative:0});Q.sort((a,b)=>a.location-b.location)});sel=P.findIndex(p=>p.location===X);changed()}
 svg.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();document.activeElement.blur?.();svg.setPointerCapture(e.pointerId);const i=e.target.dataset.i;
  grab={x:e.clientX,y:e.clientY,moved:false,i:i===undefined?null:+i,view:{...view},bend:e.shiftKey,d:0};
- if(grab.i!==null){sel=grab.i;follow();const p=points()[sel];grab.d=p.derivative||0;grab.loc=p.location;grab.val=p.value;curve()}};
+ if(grab.i!==null){sel=grab.i;const p=points()[sel];grab.d=p.derivative||0;grab.loc=p.location;grab.val=p.value;curve()}};
 svg.onpointermove=e=>{if(!grab)return;const dx=e.clientX-grab.x,dy=e.clientY-grab.y;if(!grab.moved&&Math.hypot(dx,dy)<4)return;grab.moved=true;
  if(grab.i===null){const{k}=size();view.x=grab.view.x-dx/k;view.y=grab.view.y+dy/k;return curve()}
  const P=points(),i=grab.i,p=P[i],{k}=size(),x=grab.loc+dx/k,y=grab.val-dy/k;  /* move by how far you dragged, so it never jumps to the pointer */
@@ -384,7 +370,7 @@ for(const[k,label]of[['before','before'],['after','after'],['warp','warp x'],['w
  const box=document.createElement('div');box.className='knob';box.innerHTML=`<div class="dial" id="b_${k}" tabindex="0" role="slider" aria-label="${label}" aria-valuemin="-1" aria-valuemax="1"></div><div>${label}</div><output></output>`;
  const dial=box.firstChild,read=box.lastChild;let val=0,from=null;
  knobShow[k]=v=>{val=v;dial.style.setProperty('--a',v*135+'deg');dial.ariaValueNow=v;read.textContent=v};
- const set=v=>{v=Math.round(Math.min(1,Math.max(-1,v))*100)/100+0;if(v===val)return;follow();root.b=route(root);root.b[k]=v;keep();bsay();curve();run()};
+ const set=v=>{v=Math.round(Math.min(1,Math.max(-1,v))*100)/100+0;if(v===val)return;root.b=route(root);root.b[k]=v;keep();bsay();curve();run()};
  dial.onpointerdown=e=>{e.preventDefault();dial.setPointerCapture(e.pointerId);from=[e.clientY,e.clientX,val]};
  dial.onpointermove=e=>{if(from)set(from[2]+(from[0]-e.clientY+e.clientX-from[1])*(e.shiftKey?.002:.0125))};
  dial.onpointerup=dial.onpointercancel=()=>from=null;dial.ondblclick=()=>set(0);
@@ -392,9 +378,9 @@ for(const[k,label]of[['before','before'],['after','after'],['warp','warp x'],['w
  dial.onkeydown=e=>{const d={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key];if(d){e.preventDefault();set(val+d*.01)}};
  $('knobs').append(box)}
 function bsay(){const r=route(root);$('bhead').textContent=(inject.on?inject.preset||'custom function':'noise B')+' in table '+(root.name||'A');for(const k in NOB)knobShow[k](r[k])}
-function bchange(){try{localStorage.setItem('spline_viewer_b',JSON.stringify(B))}catch{}bsay();shape='';curve();run()}
+function bchange(){bsay();shape='';curve();run()}
 const world=()=>{$('rollb').title='new noise B shape (shift_y '+B.yb+')';for(const[id,k]of Object.entries(WORLD))for(const el of[$(id),$(id+'_r')])if(el&&document.activeElement!==el)el.value=B[k];for(const id of['sa','sb'])if(document.activeElement!==$(id))$(id).value=B[id]};
-for(const[id,k]of Object.entries(WORLD))$(id).onchange=function(){if(id==='seed'&&this.value.trim().toLowerCase()==='tree'){this.value=B.seed;keep();guest=true;$('width').value=192;load(structuredClone(HER));return}const v=id==='seed'?this.value.trim()||'0':parseFloat(this.value)||0;B[k]=v;seed();world();bchange()};
+for(const[id,k]of Object.entries(WORLD))$(id).onchange=function(){const v=id==='seed'?this.value.trim()||'0':parseFloat(this.value)||0;B[k]=v;seed();world();bchange()};
 $('rollb').onclick=()=>{B.yb=Math.round((10+Math.random()*990)*100)/100;world();bchange()};
 for(const id of['cx','cz'])$(id).onwheel=function(e){e.preventDefault();B[WORLD[id]]=(+this.value||0)-Math.sign(e.deltaY)*64;this.value=B[WORLD[id]];bchange()};
 $('roll').onclick=()=>{B.seed=String(Math.floor(Math.random()*2**48));seed();world();bchange()};
@@ -402,38 +388,18 @@ world();
 
 /* ---- files: the whole gadget (top rack) or one table (table rack) ---- */
 const say=t=>$('said').textContent=t;
-const freeName=()=>[...'ABCD'].find(c=>!slots.some(o=>o.name===c));
-const named=()=>slots.forEach((o,i)=>{if(!o.name||slots.findIndex(q=>q.name===o.name)<i){delete o.name;o.name=freeName()}});
 /* every table gets every other table's spots, each on its own curve, so no shape changes */
 function align(){
  const T=tables_(),all=[...new Set(T.flatMap(Q=>Q.map(p=>p.location)))].sort((a,b)=>a-b);
  T.forEach(Q=>{const V=Q.map(p=>[at0(p.value)]),f=x=>hermite(Q,x,V,0),add=all.filter(l=>!Q.some(p=>p.location===l)).map(l=>({location:l,value:snap(f(l)),derivative:snap((f(l+.001)-f(l-.001))/.002)}));
   Q.push(...add);Q.sort((a,b)=>a.location-b.location)})}
-const state=()=>{keep();return structuredClone({slots,cur,wires,width:$('width').value,detail:$('detail').value,how:$('how').value,mix:$('mix').value,inject,world:{...B},yaw,pitch,zoom,panx,pany})};
-function restore(t){guest=false;const p=structuredClone(t);slots=p.slots.slice(0,4);cur=Math.min(p.cur||0,slots.length-1);root=slots[cur];sel=-1;wires=p.wires||{};setInject(p.inject||{on:false,fn:inject.fn});
- for(const k of['width','detail','tall','how','mix'])if(p[k]!==undefined)$(k).value=p[k];
- if(p.world)B={...B,sa:.016,sb:.024,...p.world};seed();world();if(p.yaw!==undefined){yaw=p.yaw;pitch=p.pitch;zoom=p.zoom;panx=p.panx||0;pany=p.pany||0}named();align();shape='';show(cur);keep();try{localStorage.setItem('spline_viewer_b',JSON.stringify(B))}catch{}}
 function loadTable(t){if(!isSpline(t)||!isSpline(root))throw Error('that file is not a spline table');
- follow();
+ 
  const Q=(t.spline||t).points,V=Q.map(p=>[at0(p.value)]);
  const taken=points().map(p=>{const q=Q.find(q=>q.location===p.location),o={location:p.location,value:q?structuredClone(q.value):snap(hermite(Q,p.location,V,0)),derivative:p.derivative||0};if(q?.nudge)o.nudge=q.nudge;return o});
  points().splice(0,points().length,...taken);if(t.b)root.b={...t.b};else delete root.b;sel=-1;shape='';show(cur);keep()}
-let saver=null;const dl=window.claude?.use?.('downloads');dl?.then(d=>saver=d);
-async function write(filename,obj){const data=JSON.stringify(obj);
- try{if(!saver&&dl){say('waiting for the save service…');saver=await dl}
-  if(saver)await saver.save({filename,data});else if(window.claude)return say('saving files is not available in this view');
-  else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=filename;a.click()}say('')}catch(e){say('not saved: '+(e.message||e.code||e))}}
-$('savep').onclick=()=>write('cg_splineworld.json',{cg_splineworld:1,current:state()});
-$('savet').onclick=()=>write(`cg_splineworld_table_${root.name}.json`,{cg_splineworld_table:1,table:root});
-for(const[btn,input,use]of[['loadp','pfile',d=>{if(!d.current)throw Error('that is not a whole-viewer save');restore(d.current)}],['loadt','tfile',d=>loadTable(d.table||d)]]){
- $(btn).onclick=()=>$(input).click();
- $(input).onchange=async function(){const f=this.files[0];this.value='';if(!f)return;try{use(JSON.parse(await f.text()));say('')}catch(e){say('could not use that file: '+e.message)}}}
-for(const[id,list,use]of[['demos',DEMOS,restore],['tdemos',TABLE_DEMOS,loadTable]]){Object.keys(list).forEach(n=>$(id).add(new Option(n,n)));$(id).onchange=function(){if(this.value)use(list[this.value]);this.value=''}}
-$('clone').onclick=()=>{const o=structuredClone(root);if(slots.length>3)return;o.name=freeName();slots.push(o);show(slots.length-1);keep()};
-function drop(i){if(slots.length<2)return;const held=slots[cur];slots.splice(i,1);const k=slots.indexOf(held);show(k<0?Math.min(i,slots.length-1):k);keep()}
-$('del').onclick=()=>drop(cur);
-function fresh(){if(slots.length>3||!isSpline(root))return;const o=structuredClone(root),w=o.spline||o;delete o.b;
- w.points=w.points.map(p=>({location:p.location,value:p.location,derivative:p.derivative||0}));o.name=freeName();slots.push(o);sel=-1;show(slots.length-1);keep()}
+$('loadt').onclick=()=>$('tfile').click();
+$('tfile').onchange=async function(){const f=this.files[0];this.value='';if(!f)return;try{const d=JSON.parse(await f.text());loadTable(d.table||d);say('')}catch(e){say('could not use that file: '+e.message)}};
 
 /* ---- what gets injected ---- */
 /* ready-made things to inject, each a real density function */
@@ -443,7 +409,7 @@ const PRESETS={'x gradient':()=>wave('x'),'z gradient':()=>wave('z'),'waffle iro
  'abs(noise B)':()=>({type:'minecraft:abs',input:noiseB(0)}),'3d noise B':()=>noiseB(B.sb)};
 /* what is being injected, or null for plain noise B. your custom function is kept while a preset is on */
 const injected=()=>!inject.on?null:inject.preset?PRESETS[inject.preset]():inject.fn;
-function setInject(v){const preset=Object.hasOwn(PRESETS,v.preset)?v.preset:'';inject={on:!!v.on,fn:v.fn??null,preset};$('inj').value=inject.on?preset||'custom':'b';$('injedit').hidden=!inject.on||!!preset;try{localStorage.setItem('spline_viewer_inject',JSON.stringify(inject))}catch{}}
+function setInject(v){const preset=Object.hasOwn(PRESETS,v.preset)?v.preset:'';inject={on:!!v.on,fn:v.fn??null,preset};$('inj').value=inject.on?preset||'custom':'b';$('injedit').hidden=!inject.on||!!preset;}
 const retune=()=>{wiring();bsay();run()},ask=()=>{$('fn').value=inject.fn===null?'':JSON.stringify(inject.fn,null,1);$('fnerr').textContent='';$('fnbox').showModal()};
 $('inj').onchange=function(){const v=this.value,fn=inject.fn;if(v==='b'){setInject({on:false,fn});retune()}else if(v!=='custom'){setInject({on:true,fn,preset:v});retune()}else if(fn===null)ask();else{setInject({on:true,fn});retune()}};
 $('injedit').onclick=ask;
@@ -462,28 +428,16 @@ function wiring(){
 }
 let queued=false;
 function run(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;try{build();$('err').textContent=''}catch(e){$('err').textContent=e.message}})}
-/* you can't edit what you aren't looking at: any edit brings the fade slider to the table being edited */
-function follow(){if($('how').value!=='slider'||slots.length<2)return;const at=cur/(slots.length-1);if(Math.abs(+$('mix').value-at)>1e-6){$('mix').value=at;run()}}
-function changed(){follow();keep();tables();curve();run()}
-const keep=()=>{if(guest)return;slots[cur]=root;window.report?.()};
+function changed(){keep();curve();run()}
+const keep=()=>{slots[cur]=root;report()};
 const text=()=>{const{b,name,...t}=root;return dump(t)};  /* routing stays out of the pasteable text */
-function show(i){cur=i;root=slots[i];bsay();wiring();tables();curve();run()}
-function tables(){
- const full=slots.length>3,btn=(text,f,off)=>{const b=document.createElement('button');b.textContent=text;b.onclick=f;b.disabled=!!off;if(off)b.style.opacity=.35;return b};
- $('del').disabled=slots.length<2;$('del').style.opacity=slots.length<2?.35:1;$('clone').disabled=full;$('clone').style.opacity=full?.35:1;$('mix').disabled=$('how').value!=='slider';
- $('slots').replaceChildren(...slots.map((o,i)=>{const b=btn(o.name,()=>show(i));if(i===cur)b.className='on';
-  b.draggable=true;b.ondragstart=e=>e.dataTransfer.setData('text/plain',i);b.ondragover=e=>e.preventDefault();
-  b.ondrop=e=>{e.preventDefault();const from=+e.dataTransfer.getData('text/plain'),held=slots[cur];slots.splice(i,0,...slots.splice(from,1));show(slots.indexOf(held));keep()};
-  b.oncontextmenu=e=>{e.preventDefault();drop(i)};
-  return b}),btn('+',fresh,full));
-}
-function load(o,feed){o.name='A';root=o;slots=[o];cur=0;sel=-1;shape='';wires=feed?{input:feed}:{};$('err').textContent='';bsay();try{wiring();tables();curve()}catch(e){$('err').textContent='could not read that: '+e.message;return}run()}
+function show(i){cur=i;root=slots[i];bsay();wiring();curve();run()}
 function pasteSpline(text){let o=JSON.parse(text);o=o?.table||o;
  if(!isSpline(o)||!Array.isArray((o.spline||o).points)||!(o.spline||o).points.length)throw Error('that is not a spline');
  if(slots.length>1)return loadTable(o);
- follow();
+ 
  const was=root;o.name=was.name;if(was.b&&!o.b)o.b=was.b;root=slots[0]=o;sel=-1;shape='';
- try{wiring();tables();curve()}catch(e){root=slots[0]=was;shape='';show(0);throw e}show(0);keep()}
+ try{wiring();curve()}catch(e){root=slots[0]=was;shape='';show(0);throw e}show(0);keep()}
 /* scrubbable number: drag sideways, or tap the -/+ (hold to repeat); a plain click still types */
 const nudgeTo=(id,v)=>{B[WORLD[id]]=v;$(id).value=v;bchange()};
 for(const id of['cx','cz']){const el=$(id);let g=null;
@@ -515,38 +469,27 @@ $('copyt').onclick=async()=>{const t=text();let ok=false;try{await navigator.cli
 $('pastet').onclick=()=>{$('json').value='';$('pasteerr').textContent='';$('pastehead').textContent='paste a spline into table '+root.name;$('pastebox').showModal()};
 $('pastecancel').onclick=()=>$('pastebox').close();
 $('pasteok').onclick=()=>{try{pasteSpline($('json').value);$('pastebox').close()}catch(e){$('pasteerr').textContent='could not use that: '+e.message}};
-$('width').onchange=()=>{try{localStorage.setItem('spline_viewer_width',$('width').value)}catch{}run()};
-try{const w=localStorage.getItem('spline_viewer_width');if(w&&[...$('width').options].some(o=>o.value===w))$('width').value=w}catch{}
-$('how').onchange=()=>{tables();run()};$('mix').oninput=run;
-$('detail').onchange=()=>{try{localStorage.setItem('spline_viewer_detail',$('detail').value)}catch{}run()};
-try{const d=localStorage.getItem('spline_viewer_detail');if(d&&[...$('detail').options].some(o=>o.value===d))$('detail').value=d}catch{}
-let saved;try{saved=JSON.parse(localStorage.getItem('spline_viewer'))}catch{}
-if(Array.isArray(saved)&&saved.length)slots=saved.slice(0,4);else if(saved)slots=[saved];else slots=[structuredClone(root)];
-try{named();align();show(0)}catch{load(structuredClone(START))}
-if(!gl)$('err').textContent='this browser has no WebGL2, so the 3D view cannot draw';
-<\/script><style>#savep,#loadp,#demos,#savet,#clone,#del,#slots,#tdemos,.row:has(#how){display:none!important}</style>
-<script>
-/* mixtape glue: a track is a table. only the track being edited is drawn. */
-let quiet=true,sent='';
+$('width').onchange=()=>run();
+$('detail').onchange=()=>run();
+/* ---- talking to the mixtape ---- */
+let quiet=true,sent='',tracks=[];
 const flatAt=y=>Math.round(((y-63)/128-.7)*100)/100+0;  /* the editor's ruler: -0.7 = y63, 128 blocks per 1.0 */
-let tracks=[];
-const allTables=faded;
-faded=function(){const held=slots;slots=[root];try{return allTables()}finally{slots=held}};
-window.report=()=>{if(quiet||guest)return;slots[cur]=root;const splines={};
+/* send every shaped track home. a track nobody has touched stays unsaved */
+function report(){if(quiet)return;const splines={};
  slots.forEach((o,i)=>{const y=flatAt(tracks[i].y),P=(o.spline||o).points;
   if(o.b||P.some(p=>p.value!==y||p.derivative||p.nudge)){const{name,...t}=o;splines[name]=t}else splines[tracks[i].name]=null});
  const msg={splines,setup:{inject,wires,world:{...B},width:$('width').value,detail:$('detail').value}},s=JSON.stringify(msg);
- if(s!==sent){sent=s;parent.postMessage({sw:'state',...msg},'*')}};
+ if(s!==sent){sent=s;parent.postMessage({sw:'state',...msg},'*')}}
 for(const t of['change','input','click','pointerup','keyup','wheel'])document.addEventListener(t,()=>setTimeout(report),{passive:true});
 addEventListener('message',e=>{const d=e.data;if(e.source!==parent||d?.sw!=='open')return;tracks=d.tracks;const u=d.setup;
  if(u){if(u.world)B={...B,...u.world};wires=u.wires||{};setInject(u.inject||{on:false,fn:null});for(const k of['width','detail'])if(u[k])$(k).value=u[k]}
  const spots=[...new Set(Object.values(d.splines).flatMap(o=>(o.spline||o).points.map(p=>p.location)))].sort((a,b)=>a-b);
  if(!spots.length)spots.push(-1,-.5,0,.5,1);
  slots=tracks.map(t=>{const o=d.splines[t.name]?structuredClone(d.splines[t.name]):{type:'minecraft:spline',spline:{coordinate:'input',points:spots.map(location=>({location,value:flatAt(t.y),derivative:0}))}};o.name=t.name;return o});
- guest=false;seed();world();align();shape='';cur=d.current;sel=-1;root=slots[cur];show(cur);quiet=false});
+ seed();world();align();shape='';sel=-1;show(d.current);quiet=false});
 parent.postMessage({sw:'ready'},'*');
-<\/script>
-</body></html>
+if(!gl)$('err').textContent='this browser has no WebGL2, so the 3D view cannot draw';
+<\/script></body></html>
 </script>
 <dialog id="box"><h2>comma list (whole world)</h2><textarea id="csv" spellcheck="false"></textarea>
 <div class="r"><span id="boxmsg"></span><button id="apply">load from box</button><button id="copy">copy text</button><button id="boxx">close</button></div></dialog>
@@ -774,20 +717,20 @@ function packFiles(){
  const chain=list=>list.reduce((a,b)=>op('max',a,b));
  /* one single-octave noise, `blocks` across; same numbers as the map */
  const noise=(name,blocks,extra={})=>{put(`data/${NS}/worldgen/noise/${name}.json`,{base_amplitude:1,base_octave:-10,octave_count:1});
-  return df('selector/noise/'+name,cache({type:'minecraft:noise',noise:id(name),xz_scale:six(1024/blocks),y_scale:0,...extra}))};
+  return df('selectors/playlists/mixtape/noise/'+name,cache({type:'minecraft:noise',noise:id(name),xz_scale:six(1024/blocks),y_scale:0,...extra}))};
  const v=share=>four(1.2*share-.6);  /* tape position (0..1) -> selector value */
 
  /* a dial per tape: its painting (exact), or the one shared noise (same feel, not the same layout) */
  let dials;
  if(k.dial_paint){
   const wrap=(axis,from)=>({type:'minecraft:gradient',axis,from_coordinate:from,to_coordinate:from+3000,from_value:0,to_value:12,tiling:'repeat'});
-  const px=df('selector/painting/x',wrap('x',-2100)),pz=df('selector/painting/z',wrap('z',-1500));
+  const px=df('selectors/playlists/mixtape/painting/x',wrap('x',-2100)),pz=df('selectors/playlists/mixtape/painting/z',wrap('z',-1500));
   dials=which.map((from,t)=>{const g=S.grid[from],at=(i,j)=>g[j*12+(i+12)%12];
    const row=j=>({coordinate:px,points:Array.from({length:13},(_,i)=>({location:i,value:four(at(i,j%12)),derivative:four((at(i+1,j%12)-at(i-1,j%12))/2)}))});  /* a nested spline is bare, no type */
-   return df(`selector/painting/tape_${t}`,cache(clamp(spline(pz,Array.from({length:13},(_,j)=>point(j,row(j)))),-.6,.6)))});
+   return df(`selectors/playlists/mixtape/painting/tape_${t}`,cache(clamp(spline(pz,Array.from({length:13},(_,j)=>point(j,row(j)))),-.6,.6)))});
  }else{
   const dial=noise('dial',128<<k.cell);
-  dials=which.map(()=>df('selector/dial',cache(clamp(dial,-.6,.6))));
+  dials=which.map(()=>df('selectors/playlists/mixtape/dial',cache(clamp(dial,-.6,.6))));
  }
 
  /* which tape, and where on it the dial really sits after gate / wall */
@@ -800,13 +743,13 @@ function packFiles(){
   if(k.blobs){
    /* each tape: its own noise, bent into a score; highest score wins */
    const curve=(z,add)=>{const c=Math.min(.9999,Math.max(.0001,1/(1+Math.exp(-5.1*z))));return{location:z,value:four(add-Math.log(-Math.log(c))),derivative:four(-5.1*(1-c)/Math.log(c))}};
-   const score=which.map((_,t)=>df(`selector/blobs/score_${t}`,cache(spline(noise('tape_'+t,across,extra),[-1.6,-1.2,-.9,-.65,-.45,-.25,0,.25,.45,.65,.9,1.2,1.6].map(z=>curve(z,Math.log(share[t])))))));
-   const best=df('selector/blobs/best_score',cache(chain(score)));
+   const score=which.map((_,t)=>df(`selectors/playlists/mixtape/blobs/score_${t}`,cache(spline(noise('tape_'+t,across,extra),[-1.6,-1.2,-.9,-.65,-.45,-.25,0,.25,.45,.65,.9,1.2,1.6].map(z=>curve(z,Math.log(share[t])))))));
+   const best=df('selectors/playlists/mixtape/blobs/best_score',cache(chain(score)));
    const winner=(of,t=0)=>t===nt-1?of(t):choice(op('sub',score[t],best),0,1e6,of(t),winner(of,t+1));
-   const seam=t=>{const lead=df(`selector/blobs/lead_${t}`,cache(op('mul',op('sub',best,chain(score.filter((_,j)=>j!==t))),.5)));  /* distance from the border */
+   const seam=t=>{const lead=df(`selectors/playlists/mixtape/blobs/lead_${t}`,cache(op('mul',op('sub',best,chain(score.filter((_,j)=>j!==t))),.5)));  /* distance from the border */
     return wall?choice(lead,-1e6,four(wall),-.6,dials[t]):op('sub',op('mul',op('add',dials[t],.6),clamp(op('mul',lead,six(1/gate)),0,1)),.6)};
-   tape=df('selector/tape',cache(winner(t=>t)));
-   position=df('selector/position',cache(winner(seam)));
+   tape=df('selectors/playlists/mixtape/tape',cache(winner(t=>t)));
+   position=df('selectors/playlists/mixtape/position',cache(winner(seam)));
   }else{
    /* corridor: one noise cut into shares, a wall strip on every cut */
    const n=noise('tape',across,extra),z=c=>{c=Math.min(.9999,Math.max(.0001,c));return six(Math.log(c/(1-c))/5.1)};
@@ -814,22 +757,40 @@ function packFiles(){
    const cutAt=(list,funcs,x,f)=>{if(list.length&&x<=list.at(-1))funcs[funcs.length-1]=f;else{list.push(x);funcs.push(f)}};  /* walls that overlap merge */
    for(let t=1;t<nt;t++){sum+=share[t-1]/total;cutAt(cuts,picks,z(sum),t);cutAt(at,spots,z(sum-wall/nt),-.6);cutAt(at,spots,z(sum+wall/nt),dials[t])}
    const select=(thresholds,functions)=>({type:'minecraft:interval_select',input:n,thresholds,functions});
-   tape=df('selector/tape',cache(select(cuts,picks)));
-   position=df('selector/position',cache(select(at,spots)));
+   tape=df('selectors/playlists/mixtape/tape',cache(select(cuts,picks)));
+   position=df('selectors/playlists/mixtape/position',cache(select(at,spots)));
   }
  }
 
- /* terrain: per tape a spline over the position (smoothstep with flat ends = the drawn curve), tapes side by side */
+ /* terrain. one table (spline) per track name, as carved in the spline editor. never carved = flat at its height */
  const joinsOf=T=>{const sum=T.reduce((a,e)=>a+e[2],0);let cum=0;return T.slice(0,-1).map((a,i)=>{cum+=a[2];const edge=cum/sum,max=fadeMax(a,T[i+1],sum),f=fadeOf(a);
   return{f,edge,w:Math.min(f.w,max),biome:v(edge+edgeShift(f,max))}})};
- const heights=(T,joins)=>{const pts=[],add=(at,y)=>{if(!pts.length||at>pts.at(-1).location)pts.push(point(at,four(y/100)))};
-  joins.forEach(({f,edge,w},i)=>{const a=heightOf(T[i][0]),b=heightOf(T[i+1][0]);for(const[t,y]of[[0,0],...f.p,[1,1]])add(v(edge+(t-.5)*w),a+y*(b-a))});
-  if(!pts.length)add(0,heightOf(T[0][0]));return{coordinate:position,points:pts}};
  const tapes=which.map(i=>({T:S.tracks[i],joins:joinsOf(S.tracks[i])}));
- df('terrain/track_heights',nt>1?spline(tape,tapes.map(({T,joins},t)=>point(t,heights(T,joins)))):{type:'minecraft:spline',spline:heights(tapes[0].T,tapes[0].joins)});
- df('terrain/y_gradient',{type:'minecraft:gradient',axis:'y',from_coordinate:-64,to_coordinate:320,from_value:.64,to_value:-3.2});
- df('terrain/final_density',{type:'minecraft:interpolated',cell_size_xz:4,cell_size_y:8,input:op('add',id('terrain/track_heights'),id('terrain/y_gradient'))});
- df('terrain/chunk_surface_level',{type:'minecraft:find_top_surface',cell_height:8,density:id('terrain/final_density'),lower_bound:-64,upper_bound:320});
+ const saved=S.editor?.splines||{},world=S.editor?.setup?.world||{},wires=S.editor?.setup?.wires||{};
+ const spots=[...new Set(Object.values(saved).flatMap(o=>(o.spline||o).points.map(p=>p.location)))].sort((a,b)=>a-b);
+ if(!spots.length)spots.push(-1,-.5,0,.5,1);
+ /* what the tables read: the editor's noise A (or B, if wired so) */
+ const inputs={},input=b=>inputs[b]??=df(b?'input_b':'input',cache({type:'minecraft:noise',noise:'minecraft:surface_swamp',xz_scale:b?world.sb??.024:world.sa??.016,y_scale:0,...(b?{shift_y:world.yb??1}:{})}));
+ const carved=o=>({coordinate:typeof o.coordinate==='object'?o.coordinate:input(wires[o.coordinate]==='noise B'),
+  points:o.points.map(p=>({location:p.location,value:typeof p.value==='number'?p.value:carved(p.value.spline||p.value),derivative:p.derivative||0}))});
+ const names={},tables={},table=track=>{if(tables[track])return tables[track];
+  const base=track.toLowerCase().replace(/[^a-z0-9_]+/g,'_')||'track';let b=base;for(let n=1;Object.values(names).includes(b);n++)b=base+'_'+n;names[track]=b;
+  const flat=Math.round(((heightOf(track)-63)/128-.7)*100)/100+0,o=saved[track]?saved[track].spline||saved[track]:{coordinate:'input',points:spots.map(x=>point(x,flat))};
+  return tables[track]=df('tables/'+b,{type:'minecraft:spline',spline:carved(o)})};
+ /* along one tape: a table, or a lerp of two neighbours inside a fade. interval_select only runs the one in use */
+ const blend=({T,joins})=>{const cuts=[],funcs=[table(T[0][0])];
+  const cutAt=(x,f)=>{if(cuts.length&&x<=cuts.at(-1))funcs[funcs.length-1]=f;else{cuts.push(x);funcs.push(f)}};
+  joins.forEach(({f,edge,w},i)=>{const first=table(T[i][0]),second=table(T[i+1][0]);if(first===second)return;
+   const lo=v(edge-w/2),hi=v(edge+w/2),pts=[];
+   if(hi>lo){for(const[t,y]of[[0,0],...f.p,[1,1]]){const at=v(edge+(t-.5)*w);if(!pts.length||at>pts.at(-1).location)pts.push(point(at,four(y)))}
+    cutAt(lo,{type:'minecraft:lerp',alpha:spline(position,pts),first,second})}
+   cutAt(hi,second)});
+  return cuts.length?{type:'minecraft:interval_select',input:position,thresholds:cuts,functions:funcs}:funcs[0]};
+ df('tables_blend',nt>1?{type:'minecraft:interval_select',input:tape,thresholds:tapes.slice(1).map((_,t)=>t+.5),functions:tapes.map((p,t)=>df('tables_blend_per_tape/tape_'+t,blend(p)))}:blend(tapes[0]));
+ /* the editor's ruler: y = 63 + 128 * (value + 0.7) */
+ df('terrain_output/y_gradient',{type:'minecraft:gradient',axis:'y',from_coordinate:-64,to_coordinate:320,from_value:1.6921875,to_value:-1.3078125});
+ df('terrain_output/final_density',op('add',id('tables_blend'),id('terrain_output/y_gradient')));
+ df('terrain_output/chunk_surface_level',{type:'minecraft:find_top_surface',cell_height:8,density:id('terrain_output/final_density'),lower_bound:-64,upper_bound:320});
 
  /* biomes: one per track name. continentalness = position on the tape, temperature = which tape */
  const ids={},spot=t=>four(t*.2-.8),entries=tapes.flatMap(({T,joins},t)=>T.map((e,i)=>{let b=ids[e[0]];
@@ -845,7 +806,7 @@ function packFiles(){
    {type:'minecraft:condition',if_true:top,then_run:{type:'minecraft:condition',if_true:{type:'minecraft:water',offset:0,surface_depth_multiplier:0,add_stone_depth:false},then_run:{type:'minecraft:block',result_state:'minecraft:grass_block'}}},
    {type:'minecraft:condition',if_true:{...top,add_surface_depth:true},then_run:{type:'minecraft:block',result_state:'minecraft:dirt'}}]},
   noise:{height:384,min_y:-64},
-  noise_router:{chunk_surface_level:id('terrain/chunk_surface_level'),continents:position,depth:0,erosion:0,final_density:id('terrain/final_density'),ridges:0,
+  noise_router:{chunk_surface_level:id('terrain_output/chunk_surface_level'),continents:position,depth:0,erosion:0,final_density:id('terrain_output/final_density'),ridges:0,
    temperature:nt>1?op('add',op('mul',tape,.2),-.8):-.8,vegetation:0},
   sea_level:63,spawn_target:[]});
  put('pack.mcmeta',{pack:{min_format:[121,0],max_format:[121,0],description:`mixtape: ${nt>1?nt+' tapes':label(which[0])}`}});
