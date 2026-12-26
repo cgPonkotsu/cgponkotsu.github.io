@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Terrain tape</title>
+<html><head><meta charset="utf-8"><title>cg_terrain_mixtape</title>
 <meta name="claude:search" content="A map toy for laying out game biomes along one noise. Edit a tape of regions, warp it, drag and zoom the map, and save or load presets as comma separated lists.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<style>
-:root{--bg:#d9d5cc;--fg:#e8e4da;--metal:#2a2825;--plate:#353330;--line:#55514a;--lit:#ffb02e}
+<link rel="stylesheet" href="https://cgponkotsu.github.io/cg-benches-ui/cg.css">
+<style>/* only what this gadget does differently from cg.css */
+:root{--fs:11px;--bg:#d9d5cc}
 @media(prefers-color-scheme:dark){:root{--bg:#111010}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:11px ui-monospace,monospace;display:flex;flex-wrap:wrap}
+body{display:flex;flex-wrap:wrap}
 #view{flex:1 1 380px;width:0;min-width:300px;height:100vh;position:sticky;top:0;overflow:hidden}
 #view canvas{position:absolute;inset:0;width:100%;height:100%}#map{touch-action:none;cursor:crosshair}#over{pointer-events:none}
 #rule{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#rline{stroke:#fff;stroke-width:2;filter:drop-shadow(0 0 2px #000)}#rtext{fill:#fff;stroke:#000;stroke-width:3;paint-order:stroke;font-size:13px;text-anchor:middle}
@@ -17,69 +18,37 @@
 #tools{position:absolute;right:8px;top:8px;display:flex;gap:4px}#tools button{background:var(--metal)}#tools button[aria-pressed=true]{background:var(--lit);color:#000}
 #tip{white-space:pre;position:absolute;pointer-events:none;background:var(--metal);border:1px solid var(--line);border-radius:3px;padding:2px 6px}
 aside{flex:1 1 470px;max-width:540px;min-width:0;padding:6px}
-.rack{background:var(--metal);border:1px solid #000;border-radius:5px;padding:5px 12px;margin-bottom:6px;position:relative;min-width:0}
-.rack:before,.rack:after{content:"";position:absolute;top:6px;bottom:6px;width:5px;left:4px;background:radial-gradient(circle,#999 40%,#0000 45%) top/5px 5px no-repeat,radial-gradient(circle,#999 40%,#0000 45%) bottom/5px 5px no-repeat}
-.rack:after{left:auto;right:4px}h2{font-size:10px;letter-spacing:2px;text-transform:uppercase;margin:0 0 4px;color:#a9a397}
-.top{display:flex;flex-wrap:wrap;column-gap:6px}.top>.rack{display:flex;flex-direction:column}#world{margin:auto 0;display:grid;grid-template-columns:repeat(2,1fr);justify-items:center;row-gap:5px}.play{display:flex;gap:6px}.play .knobs{flex:1;flex-wrap:nowrap}#rolls{display:flex;flex-direction:column;gap:2px;text-align:center;color:#a9a397}#rolls button{padding:0 4px;margin:0 0 1px;box-shadow:0 1px #000}.top>.rack:first-child{flex:1 1 160px}.top>.rack{flex:2 1 280px}
-.knobs,.r{display:flex;flex-wrap:wrap;gap:5px;align-items:center}.knobs{justify-content:space-around;align-items:flex-start;gap:4px 2px}
-.knob{width:42px;text-align:center;user-select:none;font-size:10px;line-height:1.15}
-.dial{width:28px;height:28px;margin:0 auto 2px;border-radius:50%;background:radial-gradient(#55514b 55%,#1a1917 60%);border:2px solid #000;touch-action:none;cursor:ns-resize;position:relative;transform:rotate(var(--a))}
-.dial:after{content:"";position:absolute;left:50%;top:1px;width:2px;height:9px;margin-left:-1px;background:var(--lit)}
-.dial:focus-visible{outline:2px solid var(--lit)}
-button,input[type=text],textarea{font:inherit;color:inherit;background:var(--plate);border:1px solid #000;border-radius:3px;padding:3px 6px}
-button{cursor:pointer;box-shadow:inset 0 1px #fff2,0 2px #000;margin-bottom:2px}button:active{transform:translateY(2px);box-shadow:none}
-button.on{background:var(--lit);color:#000}
-.switch{display:flex;align-items:center;gap:3px;justify-content:center;margin-top:4px}
-.knob:has(.switch){width:auto;min-width:78px}.switch button{flex:none;width:34px;height:18px;border-radius:9px;padding:0;position:relative;background:#111;box-shadow:none}
-.switch button:after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#aaa}
-.switch button[aria-checked=true]:after{left:18px;background:var(--lit)}
-.seg{display:flex;justify-content:center;gap:2px;margin-top:4px}.seg button{padding:1px 3px;margin:0 0 2px;font-size:10px}
-summary{cursor:pointer;margin:6px 0 2px}
-#tabs{display:flex;gap:3px;overflow-x:auto;padding-bottom:6px}
-.tc{flex:none;width:66px;display:flex;flex-direction:column;align-items:center;gap:3px;background:var(--plate);border:1px solid #000;border-radius:3px;padding:4px 2px}
-.tc.on{background:#514e47}.tc.held{outline:2px solid var(--lit)}.tc.held .grip{cursor:grabbing}
-.tc input[type=text]{width:52px;padding:1px 2px;text-align:center}.tc input::placeholder{color:var(--fg)}
-.tc .r{gap:1px;flex-wrap:nowrap}.tc .r button{width:18px;padding:0}.tc .r.io button{width:30px;font-size:10px}.tc span{color:#a9a397;font-size:10px}
-.tc.add{justify-content:center;gap:8px;position:sticky;right:0}.tc.add button{width:54px}.tc.add button:first-child{font-size:18px}
-#singles{position:absolute;left:8px;top:8px;background:var(--metal)}
-#tape{display:flex;gap:3px;overflow-x:auto;padding-bottom:6px}
-.ch{flex:none;width:58px;display:flex;flex-direction:column;align-items:center;gap:3px;background:var(--plate);border:1px solid #000;border-radius:3px;padding:4px 2px}
-.ch input[type=text]{width:48px;padding:1px 2px;text-align:center}.ch .r{gap:1px;flex-wrap:nowrap}.ch .r button{width:17px;padding:0}button:disabled{opacity:.35;cursor:default}
-.ch .chip{width:44px;height:16px;padding:0}.grip{align-self:stretch;height:11px;cursor:grab;touch-action:none;background:repeating-linear-gradient(#0000 0 2px,#77726a 2px 3px) center/24px 9px no-repeat}
-.ch.held{outline:2px solid var(--lit)}.ch.held .grip{cursor:grabbing}.plus{flex:none;width:34px;font-size:18px;position:sticky;right:0}
-dialog{background:var(--metal);color:var(--fg);border:1px solid #000;border-radius:6px;padding:12px;width:260px;box-shadow:0 8px 30px #000a}dialog::backdrop{background:none}
-@media(min-width:781px){dialog{margin-right:12px}}
-dialog form{display:flex;flex-direction:column;gap:8px}#pnow{height:28px;border:1px solid #000;border-radius:3px}
-dialog label{display:flex;align-items:center;gap:8px}dialog input[type=range]{flex:1;min-width:0;appearance:none;height:14px;border:1px solid #000;border-radius:3px}
-dialog input[type=range]::-webkit-slider-thumb{appearance:none;width:9px;height:22px;border-radius:2px;border:2px solid #000;background:#eee}
-dialog input[type=range]::-moz-range-thumb{width:7px;height:20px;border-radius:2px;border:2px solid #000;background:#eee}
-#phex{width:100%}
-#bin{position:fixed;left:12px;top:44px;margin:0;width:272px;padding:6px;z-index:3}#binbar{display:flex;justify-content:space-between;align-items:center;cursor:move;touch-action:none;margin-bottom:4px}#binbar h2{margin:0}
-#crate{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;max-height:236px;overflow-y:auto;color:#a9a397}#crate:not(:has(.single)){display:block}
-.single{display:flex;flex-direction:column;align-items:center;gap:3px;background:var(--plate);color:var(--fg);border:1px solid #000;border-radius:3px;padding:3px 2px;cursor:grab;user-select:none;touch-action:pan-y;min-width:0}
-.single i{width:40px;height:16px;border:1px solid #000;border-radius:2px}.single span{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:10px}.single button{padding:0 6px;margin:0}
-.ghost{position:fixed;z-index:9;pointer-events:none;background:var(--metal);border:3px solid;border-radius:3px;padding:3px 8px}
-.slot{flex:none;width:4px;border-radius:2px;background:var(--lit);box-shadow:0 0 8px var(--lit)}dialog .r{justify-content:flex-end}
-:is(.ch,.tc) input[type=range]{writing-mode:vertical-lr;direction:rtl;appearance:none;width:30px;height:96px;margin:2px 0;background:linear-gradient(#000,#000) center/4px 100% no-repeat}
-:is(.ch,.tc) input[type=range]::-webkit-slider-thumb{appearance:none;width:30px;height:16px;border-radius:2px;border:1px solid #000;background:linear-gradient(#777 45%,var(--lit) 45% 55%,#555 55%)}
-:is(.ch,.tc) input[type=range]::-moz-range-thumb{width:30px;height:16px;border-radius:2px;border:1px solid #000;background:#777}
-textarea{width:100%;height:80px}
-#box{width:min(560px,94vw)}#box textarea{height:50vh;margin-bottom:6px;white-space:pre}
-.lfo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}.lfo h2{margin:0;font-size:14px}.lfo .knobs{gap:10px}.lfo .knob{width:52px}
-select{font:inherit;color:var(--lit);background:#111;border:1px solid #000;border-radius:3px;padding:3px;max-width:150px}
-@media(max-width:780px){#view{flex-basis:100%;width:100%;height:48vh;z-index:1}aside{max-width:none}}
-#brush{position:fixed;left:12px;top:12px;margin:0;width:312px;padding:8px 12px;z-index:4}#brushbar{display:flex;justify-content:space-between;align-items:center;cursor:move;touch-action:none;margin-bottom:4px}#brushbar h2{margin:0}
-#cell{display:block;width:100%;aspect-ratio:1;border:1px solid #000;border-radius:3px;touch-action:none;cursor:crosshair}
-#brush .r{justify-content:space-between;margin-top:6px}#brush label{display:flex;gap:8px;margin-top:4px}#brush label span{width:34px}
-#brush input[type=range]{height:14px;background:linear-gradient(#000,#000) center/100% 4px no-repeat}
-#brush input::-webkit-slider-thumb{background:linear-gradient(90deg,#777 45%,var(--lit) 45% 55%,#555 55%);width:14px;height:20px;border:1px solid #000}
-#brush button.on{background:var(--lit);color:#000}#brushnote{color:#a9a397;font-size:10px;margin-top:4px}
+.top{display:flex;flex-wrap:wrap;column-gap:6px}.top>.rack{display:flex;flex-direction:column;flex:3 1 320px}.top>.rack:first-child{flex:1 1 100px}
+#world{margin:auto 0;display:grid;grid-template-columns:repeat(2,1fr);justify-items:center;row-gap:5px}
+.play{display:flex;gap:6px}.play .knobs{flex:1;flex-wrap:nowrap}
+#rolls{display:flex;flex-direction:column;gap:2px;text-align:center;color:var(--dim)}#rolls button{padding:0 4px;margin:0 0 1px;box-shadow:0 1px #000}
+.knob{width:42px}.lfo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}.lfo h2{margin:0;font-size:14px}.lfo .knobs{gap:10px}.lfo .knob{width:52px}.lfo select{max-width:150px}
+input[type=text],textarea{color:var(--fg);background:var(--plate)}
+.join{flex:none;align-self:center;width:15px;padding:6px 0}
+.y{gap:3px;margin:0;justify-content:center;color:var(--dim)}.y input{flex:none;width:36px;padding:1px;text-align:center;color:inherit;background:#0003;-moz-appearance:textfield}.y input::-webkit-inner-spin-button{display:none}
+#fadebox{margin:2px 0 4px}#fadebox .r{justify-content:space-between}#curve{background:none;max-width:420px;height:172px;cursor:crosshair;margin:4px 0}#fadenote{margin:0}
+/* cards: .ch is a track on the tape, .tc is a tape in the playlist, .single is in the bin */
+.ch{width:58px}.tc{width:66px}.tc.on{background:#514e47}.card input[type=text]{width:48px;padding:1px 2px;text-align:center}.tc input[type=text]{width:52px}.tc input::placeholder{color:var(--fg)}
+.card .r{gap:1px;flex-wrap:nowrap}.ch .r button{width:17px;padding:0}.tc .r button{width:18px;padding:0}.tc .r.io button{width:30px;font-size:10px}.tc .r button.solo{width:auto;min-width:44px}.tc span{color:var(--dim);font-size:10px}
+.tc button.art{width:58px;padding:1px 0;font-size:10px}.tc.add{justify-content:center;gap:8px;position:sticky;right:0}.tc.add button{width:54px}.tc.add button:first-child{font-size:18px}
+.chip{width:44px;height:16px;padding:0}.plus{flex:none;width:34px;font-size:18px;position:sticky;right:0}
+.single{padding:3px 2px;cursor:grab;user-select:none;touch-action:pan-y;min-width:0}.single i{width:40px;height:16px;border:var(--edge);border-radius:2px}.single span{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:10px}.single button{padding:0 6px;margin:0}
+.ghost{position:fixed;z-index:9;pointer-events:none;background:var(--metal);border:3px solid;border-radius:3px;padding:3px 8px}.slot{flex:none;width:4px;border-radius:2px;background:var(--lit);box-shadow:0 0 8px var(--lit)}
+/* boxes */
+dialog::backdrop{background:none}dialog .r{justify-content:flex-end}@media(min-width:781px){dialog{margin-right:12px}}
+#box{width:min(560px,94vw)}#box textarea{height:50vh;margin-bottom:6px}
+#singles{position:absolute;left:8px;top:8px;background:var(--metal)}#bin{position:fixed;left:12px;top:44px;margin:0;width:272px;padding:6px;z-index:3}
+#crate{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;max-height:236px;overflow-y:auto;color:var(--dim)}#crate:not(:has(.single)){display:block}
+#brush{position:fixed;left:12px;top:12px;margin:0;width:312px;padding:8px 12px;z-index:4}#cell{aspect-ratio:1;cursor:crosshair}#brush .r{justify-content:space-between;margin-top:6px}#brush label{margin:4px 0 0}#brush label span{width:34px}#brushnote{margin:4px 0 0}
+#paint{width:260px;padding:12px}#paint form{display:flex;flex-direction:column;gap:8px}#paint label{margin:0}#pnow{height:28px;border:var(--edge);border-radius:3px}
+#paint input[type=range]{height:14px;border:var(--edge);border-radius:3px}#paint input::-webkit-slider-thumb{width:9px;height:22px;border:2px solid #000;background:#eee}#paint input::-moz-range-thumb{width:7px;height:20px;border:2px solid #000;background:#eee}
 #cells{fill:none;stroke:#fff;stroke-width:1;stroke-dasharray:6 6;filter:drop-shadow(0 0 2px #000)}
+@media(max-width:780px){#view{flex-basis:100%;width:100%;height:48vh;z-index:1}aside{max-width:none}}
 </style></head><body>
 <div id="view"><canvas id="map"></canvas><canvas id="over"></canvas><svg id="rule"><path id="cells"/><line id="rline"/><text id="rtext"></text></svg><div id="tip" hidden></div><div id="cross"><i></i><i></i><b></b><b></b></div><button id="singles" title="tracks you have named">singles bin</button><div id="tools"><button id="scale">scale</button><button id="measure" aria-pressed="false">ruler</button></div></div>
 <aside>
-<section class="rack"><h2>memory (whole world) <span style="float:right">build: standalone</span></h2>
- <div class="r"><button id="save" hidden>save world</button><button id="open">load world</button><button id="boxopen">comma list</button><button id="home">recenter map</button><span id="msg"></span></div>
+<section class="rack"><h2>memory (whole world) <span style="float:right">build: all tapes</span></h2>
+ <div class="r"><button id="save" hidden>save world</button><button id="open">load world</button><button id="pack" hidden title="all tapes (or the soloed one) as a loadable flat world">save datapack</button><button id="boxopen">comma list</button><button id="home">recenter map</button><span id="msg"></span></div>
  <input type="file" id="file" accept=".csv,.txt,text/plain" hidden>
 </section>
 <div class="top">
@@ -87,22 +56,25 @@ select{font:inherit;color:var(--lit);background:#111;border:1px solid #000;borde
  <section class="rack"><h2>playback</h2><div class="play"><div class="knobs" id="playback"></div><div id="rolls"><span>reroll</span></div></div></section>
 </div>
 <section class="rack"><h2>playlist</h2>
- <div id="tabs"></div>
- <details open><summary id="tapehead"></summary><div id="tape"></div></details>
+ <div id="tabs" class="strip"></div>
+ <details open><summary id="tapehead"></summary><div id="tape" class="strip"></div></details>
+ <div id="fadebox" hidden><div class="r"><h2 id="fadename"></h2><span><button id="fadeauto" title="biome edge back to where the fade is half way">auto edge</button> <button id="fadereset">reset</button> <button id="fadex" title="close">×</button></span></div>
+  <canvas id="curve" class="well" width="420" height="172"></canvas>
+  <div id="fadenote" class="help">drag the end dots for width. tap the line to add a point; drag a point off the box to delete it. bottom strip: drag to move where the biome switches.</div></div>
  <input type="file" id="trackfile" accept=".csv,.txt,text/plain" hidden>
 </section>
 <section class="rack lfo"><h2>LFO</h2><div class="knobs" id="lfoknobs"></div><label>probe <select id="probe"></select></label></section>
 </aside>
 <dialog id="box"><h2>comma list (whole world)</h2><textarea id="csv" spellcheck="false"></textarea>
 <div class="r"><span id="boxmsg"></span><button id="apply">load from box</button><button id="copy">copy text</button><button id="boxx">close</button></div></dialog>
-<dialog id="bin"><div id="binbar"><h2>singles</h2><button id="binx" title="close">×</button></div><div id="crate"></div></dialog>
-<dialog id="brush"><div id="brushbar"><h2>compass paint · one 3000 block cell</h2><button id="brushx" title="close">×</button></div>
-<canvas id="cell" width="240" height="240"></canvas>
+<dialog id="bin"><div id="binbar" class="bar"><h2>singles</h2><button id="binx" title="close">×</button></div><div id="crate"></div></dialog>
+<dialog id="brush"><div id="brushbar" class="bar"><h2>compass paint · one 3000 block cell</h2><button id="brushx" title="close">×</button></div>
+<canvas id="cell" class="well" width="240" height="240"></canvas>
 <div class="r" id="modes"></div>
 <label><span>size</span><input type="range" id="bsize" min="1" max="6" step="0.5" value="2.5"></label>
 <label><span>flow</span><input type="range" id="bflow" min="1" max="10" step="1" value="4"></label>
 <div class="r" id="fills"></div>
-<div id="brushnote">light = high on the tape, dark = low. lines = where this tape changes track.</div></dialog>
+<div id="brushnote" class="help">light = high on the tape, dark = low. lines = where this tape changes track.</div></dialog>
 <dialog id="paint"><form method="dialog"><h2 id="pname"></h2><div id="pnow"></div>
 <label>H<input type="range" id="ph" min="0" max="360" step="any"></label>
 <label>S<input type="range" id="ps" min="0" max="100" step="any"></label>
@@ -113,7 +85,7 @@ select{font:inherit;color:var(--lit);background:#111;border:1px solid #000;borde
 const $=id=>document.getElementById(id);
 const COLOR={sage:'#ba7517',canyon:'#d85a30',pine:'#0f6e56',river:'#378add'};
 const START={tracks:['sage canyon pine canyon sage river pine canyon'.split(' ').map(n=>[n,COLOR[n],10])],
- knob:{edge_wiggle:50,track_scale:89,gate:40,gate_on:1,blobs:0,cell:3,cross:1,wall:15,dial_paint:0},lfo:{freq:50,amp:25,offset:50},probe:'',names:Array(8).fill(''),share:[10,10,10,10,10,10,10,10],grid:Array.from({length:8},packCompass),seed:{map:3,tracks:7},view:{x:0,y:0,zoom:3}};
+ knob:{edge_wiggle:50,track_scale:89,gate:40,gate_on:1,blobs:0,cell:3,cross:1,wall:15,dial_paint:0},lfo:{freq:50,amp:25,offset:50},probe:'',heights:{},names:Array(8).fill(''),share:[10,10,10,10,10,10,10,10],grid:Array.from({length:8},packCompass),seed:{map:3,tracks:7},view:{x:0,y:0,zoom:3}};
 /* her pack's compass (without the wobble), read off at the 12x12 points; -0.5..1 there becomes -0.6..0.6 on the tape */
 function packCompass(){
  const P=[[0,1,0],[.25,.5,0],[.4,.3,1],[.5,.05,-.4],[.6,0,0],[.695,0,0],[.8,0,0],[.89,.05,.4],[1,1,0]],R=[[0,1,0],[.2,1,0],[.36,0,0],[1,0,0]];
@@ -123,7 +95,13 @@ function packCompass(){
 }
 function snap(v){return Math.round(Math.min(.6,Math.max(-.6,v))*20)/20}
 const KEY='terrain_tape_preset';
-let S=structuredClone(START),cur=0,BIN=[];  /* BIN = the singles: [name,color] */
+let S=structuredClone(START),cur=0,BIN=[],faded=null;  /* faded = the track whose join to the next is open in the editor */
+/* a fade belongs to the track on its left: e[3]={w: width as a share of the tape, p: points between 0,0 and 1,1}. every point is flat */
+const fadeOf=e=>e[3]||{w:.08,p:[]};
+const fadeMax=(a,b,sum)=>Math.min(a[2],b[2])/sum;  /* wider than this and two fades would overlap */
+const crossing=f=>{let a=0,b=1;for(let n=0;n<20;n++){const m=(a+b)/2;curveAt(f,m)<.5?a=m:b=m}return a};
+const edgeShift=(f,max)=>{const w=Math.min(f.w,max);return f.b==null?(crossing(f)-.5)*w:Math.max(-max/2,Math.min(max/2,f.b))};  /* biome switch, as tape share off the join */
+function curveAt(f,t){const P=[[0,0],...f.p,[1,1]];let i=0;while(i<P.length-2&&t>=P[i+1][0])i++;const[x0,y0]=P[i],[x1,y1]=P[i+1],u=Math.min(1,Math.max(0,(t-x0)/(x1-x0||1)));return y0+(y1-y0)*u*u*(3-2*u)}  /* BIN = the singles: [name,color] */
 
 /* ---- gpu map ---- */
 const cv=$('map'),gl=cv.getContext('webgl2');
@@ -132,7 +110,7 @@ void main(){gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,0,1);}`;
 const FRAG=`#version 300 es
 precision highp float;precision highp int;
 uniform vec2 res,cam;uniform float zoom;uniform int seed,tseed,n,nt,pick,blobs;uniform float tsize,ewig,gatew,wall,share[8];
-uniform int painted;uniform float bpu;uniform highp sampler2D grid;  /* x: the 144 points, y: which tape */
+uniform int painted;uniform float bpu;uniform highp sampler2D grid,fades;  /* x: the 144 points, y: which tape */
 uniform float edge[64];uniform vec3 col[64];out vec4 o;
 /* minecraft noise: two improved-perlin copies, scaled so ~99.7% lands in -1..1; sampled on a y slice like y_scale 0 */
 const vec3 G[16]=vec3[](vec3(1,1,0),vec3(-1,1,0),vec3(1,-1,0),vec3(-1,-1,0),vec3(1,0,1),vec3(-1,0,1),vec3(1,0,-1),vec3(-1,0,-1),vec3(0,1,1),vec3(0,-1,1),vec3(0,1,-1),vec3(0,-1,-1),vec3(1,1,0),vec3(0,-1,1),vec3(-1,1,0),vec3(0,-1,-1));
@@ -173,22 +151,32 @@ void main(){
   else q=float(k)+dial(k,bp,un)*clamp(d/gatew,0.,1.);           /* gate: squash the dial toward track 1 */
  }
  int i=0;while(i<n-1&&q>=edge[i])i++;
- o=pick==1?vec4(float(i)/255.,0,0,1):vec4(col[i],1);}`;
+ int j=-1;float m=0.;  /* j = the join this spot is inside, m = how far across it */
+ if(i<n-1){float h=texelFetch(fades,ivec2(64,i),0).r;if(h>0.&&q>=edge[i]-h){j=i;m=(q-edge[i]+h)/(2.*h);}}
+ if(i>0){float h=texelFetch(fades,ivec2(64,i-1),0).r;if(h>0.&&q<edge[i-1]+h){j=i-1;m=(q-edge[i-1]+h)/(2.*h);}}
+ vec3 rgb=col[i];
+ int b=i;  /* b = the biome here: same tracks, but each edge can sit off its join */
+ if(i<n-1&&q>=edge[i]+texelFetch(fades,ivec2(65,i),0).r)b=i+1;
+ else if(i>0&&q<edge[i-1]+texelFetch(fades,ivec2(65,i-1),0).r)b=i-1;
+ if(j>=0){float z=clamp(m,0.,1.)*63.;int a=int(z);float f=mix(texelFetch(fades,ivec2(a,j),0).r,texelFetch(fades,ivec2(min(a+1,63),j),0).r,fract(z));
+  rgb=mix(col[j],col[j+1],f);}
+ o=pick==1?vec4(float(b)/255.,0,0,1):vec4(rgb,1);}`;
 let U={},queued=false,stale=true,ids;
 function initGl(){
  const pr=gl.createProgram();
  for(const[t,src]of[[gl.VERTEX_SHADER,VERT],[gl.FRAGMENT_SHADER,FRAG]]){const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);
   if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(s));gl.attachShader(pr,s)}
  gl.linkProgram(pr);gl.useProgram(pr);
- gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());for(const p of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.NEAREST);
- for(const k of'painted bpu grid blobs wall share res cam zoom seed tseed n nt pick tsize ewig gatew edge col'.split(' '))U[k]=gl.getUniformLocation(pr,k);
+ for(const unit of[1,0]){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());for(const q of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,q,gl.NEAREST)}
+ for(const k of'painted bpu grid fades blobs wall share res cam zoom seed tseed n nt pick tsize ewig gatew edge col'.split(' '))U[k]=gl.getUniformLocation(pr,k);
 }
 const KNOBS={track_scale:['tape size',100],edge_wiggle:['edge wiggle',100],gate:['gate',200],wall:['wall',100]};
 const seamOf=k=>k.blobs&&k.gate_on!==2?1:2;  /* 1 gate, 2 wall. corridor is always wall */
 const label=t=>S.names[t]||`tape ${t+1}`,short=t=>label(t).slice(0,6);
 const meters={};let phase=0,last=0;
+let solo=-1;  /* show and export one tape alone; not saved */
 function live(){
- const k={...S.knob},view={...S.view},share=[...S.share];let tracks=S.tracks;
+ const k={...S.knob},view={...S.view};let tracks=S.tracks,share=[...S.share];
  const p=S.probe,wave=(S.lfo.offset-50+S.lfo.amp*Math.sin(phase))/100,fit=(v,lo,hi)=>Math.min(hi,Math.max(lo,v+wave*(hi-lo)));
  let v;
  if(KNOBS[p])v=k[p]=fit(k[p],0,KNOBS[p][1]);
@@ -196,14 +184,16 @@ function live(){
  else if(p==='zoom')view.zoom=Math.min(20,Math.max(.25,view.zoom*4**wave));
  else if(p.startsWith('s.')){const i=+p.slice(2);v=share[i]=fit(share[i],1,30)}
  else if(p){const[,t,i]=p.split('.').map(Number),e=tracks[t]?.[i];
-  if(e){v=fit(e[2],1,30);tracks=tracks.map((T,n)=>n===t?T.map((x,j)=>j===i?[x[0],x[1],v]:x):T)}}
+  if(e){v=fit(e[2],1,30);tracks=tracks.map((T,n)=>n===t?T.map((x,j)=>j===i?[x[0],x[1],v,x[3]]:x):T)}}
  if(v!==undefined)meters[p]?.(v);
- return{k,view,tracks,share};
+ let grid=S.grid;
+ if(solo>=0){tracks=[tracks[solo]];share=share.map((_,i)=>share[i?i:solo]);grid=S.grid.map((_,i)=>S.grid[i?i:solo])}
+ return{k,view,tracks,share,grid};
 }
 function tick(ms){if(S.probe){phase+=Math.min(.1,(ms-last)/1000)*2*Math.PI*.01*300**(S.lfo.freq/100);redraw()}last=ms;requestAnimationFrame(tick)}
 function paint(){
  queued=false;if(!gl)return;
- const{k,view,tracks,share:live_share}=live();
+ const{k,view,tracks,share:live_share,grid}=live();
  const w=cv.clientWidth,h=cv.clientHeight,r=S.probe?1:Math.min(devicePixelRatio||1,2);  /* coarser while the LFO runs */
  if(cv.width!==(w*r|0)||cv.height!==(h*r|0)){cv.width=w*r;cv.height=h*r}
  gl.viewport(0,0,cv.width,cv.height);
@@ -215,7 +205,10 @@ function paint(){
  gl.uniform1f(U.ewig,k.edge_wiggle*1.6);
  gl.uniform1i(U.seed,S.seed.map);gl.uniform1i(U.tseed,S.seed.tracks);
  gl.uniform1i(U.n,edge.length);gl.uniform1i(U.nt,tracks.length);gl.uniform1i(U.blobs,k.blobs);gl.uniform1fv(U.edge,edge);gl.uniform3fv(U.col,col);
- gl.uniform1i(U.painted,k.dial_paint);gl.uniform1f(U.bpu,perUnit());gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,144,8,0,gl.RED,gl.FLOAT,new Float32Array(S.grid.flat()));
+ gl.uniform1i(U.painted,k.dial_paint);gl.uniform1f(U.bpu,perUnit());gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,144,8,0,gl.RED,gl.FLOAT,new Float32Array(grid.flat()));
+ const lut=new Float32Array(66*64);let g=0;  /* one row per track: 64 samples of its fade, then half the width */
+ tracks.forEach((T,t)=>T.forEach((e,i)=>{if(i<T.length-1){const f=fadeOf(e);const max=fadeMax(e,T[i+1],sums[t]);lut[g*66+64]=Math.min(f.w,max)/2;lut[g*66+65]=edgeShift(f,max);for(let x=0;x<64;x++)lut[g*66+x]=curveAt(f,x/63)}g++}));
+ gl.activeTexture(gl.TEXTURE1);gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,66,64,0,gl.RED,gl.FLOAT,lut);gl.uniform1i(U.fades,1);gl.activeTexture(gl.TEXTURE0);
  gl.uniform1i(U.pick,0);gl.drawArrays(gl.TRIANGLES,0,3);
  stale=true;unhover();drawRule(view);drawCells(view);
 }
@@ -270,19 +263,130 @@ function hover(cx,cy){
   blob.size=(P?`~${fmt(2*A/(P*.785))} thick · `:'')+`${fmt(x1-x0+1)} × ${fmt(y1-y0+1)} blocks`+(!x0||!y0||x1===W-1||y1===H-1?' (runs off screen)':'');
   over.width=W;over.height=H;ox.putImageData(img,0,0);
  }
- let i=id,t=0;while(i>=S.tracks[t].length)i-=S.tracks[t++].length;
- const T=S.tracks[t],sum=T.reduce((a,e)=>a+e[2],0),bound=n=>(1.2*T.slice(0,n).reduce((a,e)=>a+e[2],0)/sum-.6).toFixed(2);
+ let i=id,t=Math.max(0,solo);if(solo<0)while(i>=S.tracks[t].length)i-=S.tracks[t++].length;
+ const T=S.tracks[t],sum=T.reduce((a,e)=>a+e[2],0),bound=n=>(Math.round((1.2*(T.slice(0,n).reduce((a,e)=>a+e[2],0)/sum+edgeShift(fadeOf(T[n-1]),fadeMax(T[n-1],T[n],sum)))-.6)*1000)/1000+0).toFixed(3);
  tip.textContent=T[i][0]+(S.tracks.length>1?` · ${label(t)}`:'')+` · #${i+1} · `+(T.length<2?'all':!i?`below ${bound(1)}`:i===T.length-1?`above ${bound(i)}`:`${bound(i)} to ${bound(i+1)}`);
  tip.textContent+='\n'+blob.size;
  tip.hidden=false;
  tip.style.left=Math.min(cx-b.left+12,b.width-tip.offsetWidth-4)+'px';tip.style.top=Math.max(4,cy-b.top-28)+'px';
 }
 
+/* ---- datapack: every tape (or the soloed one) as a flat world. each track = a tinted plains biome at its own height ---- */
+const YS={sage:70,canyon:90,pine:76};
+const heightOf=n=>S.heights[n]??YS[n]??(/river/.test(n)?55:68+[...n].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7)%20);
+const NS='cg_mixtape',four=v=>Math.round(v*1e4)/1e4+0;
+const json=(o,d='')=>{if(!o||typeof o!=='object'||'location'in o&&typeof o.value==='number'||!Object.keys(o).length)return JSON.stringify(o);
+ const a=Array.isArray(o),i=d+'  ';return(a?'[':'{')+'\n'+Object.entries(o).map(([k,v])=>i+(a?'':JSON.stringify(k)+': ')+json(v,i)).join(',\n')+'\n'+d+(a?']':'}')};
+function packFiles(){
+ const which=solo>=0?[solo]:S.tracks.map((_,i)=>i),nt=which.length,files={},put=(p,o)=>files[p]=json(o)+'\n',k=S.knob;
+ const id=name=>`${NS}:${name}`,df=(name,o)=>(put(`data/${NS}/worldgen/density_function/${name}.json`,o),id(name));
+ const point=(location,value)=>({location,value,derivative:0}),six=v=>Math.round(v*1e6)/1e6+0;
+ const spline=(coordinate,points)=>({type:'minecraft:spline',spline:{coordinate,points}}),cache=input=>({type:'minecraft:cache',input});
+ const op=(type,left,right)=>({type:'minecraft:'+type,left,right}),clamp=(input,min,max)=>({type:'minecraft:clamp',input,min,max});
+ const choice=(input,min_inclusive,max_exclusive,when_in_range,when_out_of_range)=>({type:'minecraft:range_choice',input,min_inclusive,max_exclusive,when_in_range,when_out_of_range});
+ const chain=list=>list.reduce((a,b)=>op('max',a,b));
+ /* one single-octave noise, `blocks` across; same numbers as the map */
+ const noise=(name,blocks,extra={})=>{put(`data/${NS}/worldgen/noise/${name}.json`,{base_amplitude:1,base_octave:-10,octave_count:1});
+  return df('selector/noise/'+name,cache({type:'minecraft:noise',noise:id(name),xz_scale:six(1024/blocks),y_scale:0,...extra}))};
+ const v=share=>four(1.2*share-.6);  /* tape position (0..1) -> selector value */
+
+ /* a dial per tape: its painting (exact), or the one shared noise (same feel, not the same layout) */
+ let dials;
+ if(k.dial_paint){
+  const wrap=(axis,from)=>({type:'minecraft:gradient',axis,from_coordinate:from,to_coordinate:from+3000,from_value:0,to_value:12,tiling:'repeat'});
+  const px=df('selector/painting/x',wrap('x',-2100)),pz=df('selector/painting/z',wrap('z',-1500));
+  dials=which.map((from,t)=>{const g=S.grid[from],at=(i,j)=>g[j*12+(i+12)%12];
+   const row=j=>({coordinate:px,points:Array.from({length:13},(_,i)=>({location:i,value:four(at(i,j%12)),derivative:four((at(i+1,j%12)-at(i-1,j%12))/2)}))});  /* a nested spline is bare, no type */
+   return df(`selector/painting/tape_${t}`,cache(clamp(spline(pz,Array.from({length:13},(_,j)=>point(j,row(j)))),-.6,.6)))});
+ }else{
+  const dial=noise('dial',128<<k.cell);
+  dials=which.map(()=>df('selector/dial',cache(clamp(dial,-.6,.6))));
+ }
+
+ /* which tape, and where on it the dial really sits after gate / wall */
+ let tape=0,position=dials[0];
+ if(nt>1){
+  const across=30*20**(k.track_scale/100)*perUnit(),share=which.map(i=>Math.max(1,S.share[i])),total=share.reduce((a,b)=>a+b,0);
+  const gate=Math.max(.0001,k.gate*.0049),wall=seamOf(k)===2?Math.max(.0001,k.wall*.0015):0,extra={};
+  if(k.edge_wiggle){const bend=noise('wiggle_x',70*perUnit()),bend2=noise('wiggle_z',70*perUnit()),push=six(k.edge_wiggle*1.6*.63*perUnit()*1024/across);
+   extra.shift_x=op('mul',bend,push);extra.shift_z=op('mul',bend2,push)}
+  if(k.blobs){
+   /* each tape: its own noise, bent into a score; highest score wins */
+   const curve=(z,add)=>{const c=Math.min(.9999,Math.max(.0001,1/(1+Math.exp(-5.1*z))));return{location:z,value:four(add-Math.log(-Math.log(c))),derivative:four(-5.1*(1-c)/Math.log(c))}};
+   const score=which.map((_,t)=>df(`selector/blobs/score_${t}`,cache(spline(noise('tape_'+t,across,extra),[-1.6,-1.2,-.9,-.65,-.45,-.25,0,.25,.45,.65,.9,1.2,1.6].map(z=>curve(z,Math.log(share[t])))))));
+   const best=df('selector/blobs/best_score',cache(chain(score)));
+   const winner=(of,t=0)=>t===nt-1?of(t):choice(op('sub',score[t],best),0,1e6,of(t),winner(of,t+1));
+   const seam=t=>{const lead=df(`selector/blobs/lead_${t}`,cache(op('mul',op('sub',best,chain(score.filter((_,j)=>j!==t))),.5)));  /* distance from the border */
+    return wall?choice(lead,-1e6,four(wall),-.6,dials[t]):op('sub',op('mul',op('add',dials[t],.6),clamp(op('mul',lead,six(1/gate)),0,1)),.6)};
+   tape=df('selector/tape',cache(winner(t=>t)));
+   position=df('selector/position',cache(winner(seam)));
+  }else{
+   /* corridor: one noise cut into shares, a wall strip on every cut */
+   const n=noise('tape',across,extra),z=c=>{c=Math.min(.9999,Math.max(.0001,c));return six(Math.log(c/(1-c))/5.1)};
+   const cuts=[],picks=[0],at=[],spots=[dials[0]];let sum=0;
+   const cutAt=(list,funcs,x,f)=>{if(list.length&&x<=list.at(-1))funcs[funcs.length-1]=f;else{list.push(x);funcs.push(f)}};  /* walls that overlap merge */
+   for(let t=1;t<nt;t++){sum+=share[t-1]/total;cutAt(cuts,picks,z(sum),t);cutAt(at,spots,z(sum-wall/nt),-.6);cutAt(at,spots,z(sum+wall/nt),dials[t])}
+   const select=(thresholds,functions)=>({type:'minecraft:interval_select',input:n,thresholds,functions});
+   tape=df('selector/tape',cache(select(cuts,picks)));
+   position=df('selector/position',cache(select(at,spots)));
+  }
+ }
+
+ /* terrain: per tape a spline over the position (smoothstep with flat ends = the drawn curve), tapes side by side */
+ const joinsOf=T=>{const sum=T.reduce((a,e)=>a+e[2],0);let cum=0;return T.slice(0,-1).map((a,i)=>{cum+=a[2];const edge=cum/sum,max=fadeMax(a,T[i+1],sum),f=fadeOf(a);
+  return{f,edge,w:Math.min(f.w,max),biome:v(edge+edgeShift(f,max))}})};
+ const heights=(T,joins)=>{const pts=[],add=(at,y)=>{if(!pts.length||at>pts.at(-1).location)pts.push(point(at,four(y/100)))};
+  joins.forEach(({f,edge,w},i)=>{const a=heightOf(T[i][0]),b=heightOf(T[i+1][0]);for(const[t,y]of[[0,0],...f.p,[1,1]])add(v(edge+(t-.5)*w),a+y*(b-a))});
+  if(!pts.length)add(0,heightOf(T[0][0]));return{coordinate:position,points:pts}};
+ const tapes=which.map(i=>({T:S.tracks[i],joins:joinsOf(S.tracks[i])}));
+ df('terrain/track_heights',nt>1?spline(tape,tapes.map(({T,joins},t)=>point(t,heights(T,joins)))):{type:'minecraft:spline',spline:heights(tapes[0].T,tapes[0].joins)});
+ df('terrain/y_gradient',{type:'minecraft:gradient',axis:'y',from_coordinate:-64,to_coordinate:320,from_value:.64,to_value:-3.2});
+ df('terrain/final_density',{type:'minecraft:interpolated',cell_size_xz:4,cell_size_y:8,input:op('add',id('terrain/track_heights'),id('terrain/y_gradient'))});
+ df('terrain/chunk_surface_level',{type:'minecraft:find_top_surface',cell_height:8,density:id('terrain/final_density'),lower_bound:-64,upper_bound:320});
+
+ /* biomes: one per track name. continentalness = position on the tape, temperature = which tape */
+ const ids={},spot=t=>four(t*.2-.8),entries=tapes.flatMap(({T,joins},t)=>T.map((e,i)=>{let b=ids[e[0]];
+  if(!b){const base=e[0].toLowerCase().replace(/[^a-z0-9_]+/g,'_')||'track';b=base;for(let n=1;Object.values(ids).includes(b);n++)b=base+'_'+n;ids[e[0]]=b;
+   put(`data/${NS}/worldgen/biome/${b}.json`,{attributes:{'minecraft:visual/sky_color':'#78a7ff'},carvers:[],downfall:.4,
+    effects:{foliage_color:e[1],grass_color:e[1],water_color:'#3f76e4'},features:[[],[],[],[],[],[],[],[],[],['minecraft:patch_grass_plain']],has_precipitation:true,temperature:.8})}
+  return{biome:id(b),parameters:{temperature:spot(t),humidity:0,continentalness:[i?joins[i-1].biome:-2,i<joins.length?joins[i].biome:2],erosion:0,weirdness:0,depth:0,offset:0}}}));
+ put('data/minecraft/dimension/overworld.json',{type:'minecraft:overworld',generator:{type:'minecraft:noise',settings:id('flat_mixtape'),biome_source:{type:'minecraft:multi_noise',biomes:entries}}});
+
+ const top={type:'minecraft:stone_depth',offset:0,surface_type:'floor',add_surface_depth:false,secondary_depth_range:0};
+ put(`data/${NS}/worldgen/noise_settings/flat_mixtape.json`,{default_block:'minecraft:stone',default_fluid:'minecraft:water',disable_mob_generation:true,legacy_random_source:false,
+  material_rule:{type:'minecraft:sequence',sequence:[
+   {type:'minecraft:condition',if_true:top,then_run:{type:'minecraft:condition',if_true:{type:'minecraft:water',offset:0,surface_depth_multiplier:0,add_stone_depth:false},then_run:{type:'minecraft:block',result_state:'minecraft:grass_block'}}},
+   {type:'minecraft:condition',if_true:{...top,add_surface_depth:true},then_run:{type:'minecraft:block',result_state:'minecraft:dirt'}}]},
+  noise:{height:384,min_y:-64},
+  noise_router:{chunk_surface_level:id('terrain/chunk_surface_level'),continents:position,depth:0,erosion:0,final_density:id('terrain/final_density'),ridges:0,
+   temperature:nt>1?op('add',op('mul',tape,.2),-.8):-.8,vegetation:0},
+  sea_level:63,spawn_target:[]});
+ put('pack.mcmeta',{pack:{min_format:[121,0],max_format:[121,0],description:`mixtape: ${nt>1?nt+' tapes':label(which[0])}`}});
+ return files;
+}
+/* zip, stored not squeezed */
+function zip(files){
+ const CRC=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^n>>>1:n>>>1;return n>>>0});
+ const le=(...f)=>Uint8Array.from(f.flatMap(([v,n])=>Array.from({length:n},(_,i)=>v>>>8*i&255))),enc=new TextEncoder,out=[],dir=[];let at=0,size=0;
+ for(const[path,text]of Object.entries(files)){
+  const name=enc.encode(path),data=enc.encode(text);let c=~0;for(const b of data)c=CRC[(c^b)&255]^c>>>8;
+  const info=le([20,2],[0x800,2],[0,2],[0,2],[33,2],[~c>>>0,4],[data.length,4],[data.length,4],[name.length,2],[0,2]);
+  out.push(le([0x04034b50,4]),info,name,data);
+  const rec=[le([0x02014b50,4],[20,2]),info,le([0,2],[0,2],[0,2],[0,4],[at,4]),name];dir.push(...rec);
+  at+=30+name.length+data.length;size+=46+name.length;
+ }
+ const n=Object.keys(files).length;
+ return new Blob([...out,...dir,le([0x06054b50,4],[0,2],[0,2],[n,2],[n,2],[size,4],[at,4],[0,2])],{type:'application/zip'});
+}
+
 /* ---- presets ---- */
-const trackLines=t=>[['tape',...t.map(e=>e[0])],['widths',...t.map(e=>e[2])],['colors',...t.map(e=>e[1])]];
+const trackLines=t=>[['tape',...t.map(e=>e[0])],['widths',...t.map(e=>e[2])],['colors',...t.map(e=>e[1])],['fades',...t.map(e=>e[3]?[e[3].w,...e[3].p.map(q=>q.join(':')),...(e[3].b==null?[]:['@'+e[3].b])].join('|'):'-')]];
 const trackCsv=t=>trackLines(t).map(l=>l.join(',')).join('\n');
 const toCsv=()=>[...S.tracks.flatMap(trackLines),
- ...['knob','seed','view','lfo'].flatMap(g=>Object.entries(S[g]).map(([k,v])=>[k==='tracks'?'track_seed':g==='lfo'?'lfo_'+k:k,Math.round(v*100)/100])),['probe',S.probe],['share',...S.share],...S.tracks.flatMap((_,t)=>S.names[t]?[['name',t,S.names[t]]]:[]),...S.tracks.map((_,t)=>['painting',t,...S.grid[t]]),...BIN.map(b=>['single',...b])].map(l=>l.join(',')).join('\n');
+ ...['knob','seed','view','lfo'].flatMap(g=>Object.entries(S[g]).map(([k,v])=>[k==='tracks'?'track_seed':g==='lfo'?'lfo_'+k:k,Math.round(v*100)/100])),['probe',S.probe],...(Object.keys(S.heights).length?[['heights',...Object.entries(S.heights).map(q=>q.join(':'))]]:[]),['share',...S.share],...S.tracks.flatMap((_,t)=>S.names[t]?[['name',t,S.names[t]]]:[]),...S.tracks.map((_,t)=>['painting',t,...S.grid[t]]),...BIN.map(b=>['single',...b])].map(l=>l.join(',')).join('\n');
+const unit=v=>Math.min(1,Math.max(0,+v||0));
+function readFade(text){if(!text||text==='-')return[];const[w,...p]=text.split('|'),b=+(p.find(q=>q[0]==='@')||'').slice(1)||0,f={w:unit(w),p:p.filter(q=>q[0]!=='@').slice(0,6).map(q=>q.split(':').map(unit)).sort((a,b)=>a[0]-b[0])};
+ if(p.some(q=>q[0]==='@'))f.b=Math.max(-.5,Math.min(.5,b));return[f]}
 function parse(text){
  const next=structuredClone(START),read=[],singles=[];
  for(const line of text.split(/\r?\n/)){
@@ -295,25 +399,26 @@ function parse(text){
   if(key==='compass_paint'||key==='painting'){const at=key==='painting'?+rest.shift():-1;  /* old files: one painting, goes on every tape */
    if(rest.length===144){const g=rest.map(v=>Math.min(.6,Math.max(-.6,+v||0)));if(at<0)next.grid=next.grid.map(()=>[...g]);else if(Number.isInteger(at)&&at<8)next.grid[at]=g}continue}
   if(key==='name'){const at=+rest.shift();if(at>=0&&at<8&&Number.isInteger(at))next.names[at]=rest.join(' ').slice(0,24);continue}
+  if(key==='heights'){for(const q of rest){const c=q.lastIndexOf(':');if(c>0&&Number.isFinite(+q.slice(c+1)))next.heights[q.slice(0,c)]=Math.min(250,Math.max(-50,Math.round(+q.slice(c+1))))}continue}
   if(key==='probe'){next.probe=rest[0]||'';continue}
   if(key.startsWith('lfo_')){const k=key.slice(4);if(Object.hasOwn(next.lfo,k)&&Number.isFinite(+rest[0]))next.lfo[k]=+rest[0];continue}
   const g=['knob','seed','view'].find(g=>Object.hasOwn(next[g],key));
-  if(key==='tape')read.push({names:rest,widths:[],colors:[]});
-  else if(key==='widths'||key==='colors'){if(read.length)read.at(-1)[key]=rest}
+  if(key==='tape')read.push({names:rest,widths:[],colors:[],fades:[]});
+  else if(key==='widths'||key==='colors'||key==='fades'){if(read.length)read.at(-1)[key]=rest}
   else if(g){if(Number.isFinite(+rest[0]))next[g][key]=+rest[0]}
-  else read.push({names:[key,...rest],widths:[],colors:[]});  /* a bare list of names is a tape */
+  else read.push({names:[key,...rest],widths:[],colors:[],fades:[]});  /* a bare list of names is a tape */
  }
  let room=64;
- next.tracks=read.map(t=>{const out=t.names.slice(0,room).map((n,i)=>[n,/^#[0-9a-f]{6}$/i.test(t.colors[i])?t.colors[i]:COLOR[n]||'#888888',Math.min(30,Math.max(1,+t.widths[i]||10))]);room-=out.length;return out}).filter(t=>t.length).slice(0,8);
+ next.tracks=read.map(t=>{const out=t.names.slice(0,room).map((n,i)=>[n,/^#[0-9a-f]{6}$/i.test(t.colors[i])?t.colors[i]:COLOR[n]||'#888888',Math.min(30,Math.max(1,+t.widths[i]||10)),...readFade(t.fades[i])]);room-=out.length;return out}).filter(t=>t.length).slice(0,8);
  if(!next.tracks.length)return null;
  next.singles=singles;
  next.view.zoom=Math.min(20,Math.max(.25,next.view.zoom));
  if(next.knob.gate_on!==2){next.knob.gate_on=1;next.knob.gate||=40}  /* old skip saves become gate */
  return next;
 }
-function fromCsv(text){const next=parse(text);if(!next)return false;const{singles,...world}=next;S=world;cur=0;
+function fromCsv(text){const next=parse(text);if(!next)return false;const{singles,...world}=next;S=world;cur=0;solo=-1;
  (singles.length?singles:S.tracks.flat()).forEach(stash);build();drawBin();changed();return true}
-function changed(){if($('cell')&&typeof drawCell==='function'&&$('brush').open)queueMicrotask(drawCell);$('csv').value=toCsv();try{localStorage.setItem(KEY,toCsv())}catch{}redraw()}
+function changed(){queueMicrotask(drawFade);if($('cell')&&typeof drawCell==='function'&&$('brush').open)queueMicrotask(drawCell);$('csv').value=toCsv();try{localStorage.setItem(KEY,toCsv())}catch{}redraw()}
 
 /* ---- controls ---- */
 const el=(tag,props,...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
@@ -340,7 +445,7 @@ function rearrange(f){
 }
 /* drag a strip by its grip: neighbours hop around it, order is read back on release */
 function grab(e){
- e.preventDefault();const me=this.parentNode,box=$('tape'),T=S.tracks[cur];me.classList.add('held');
+ e.preventDefault();const me=this.parentNode,box=$('tape'),T=S.tracks[cur];me.classList.add('held');box.querySelectorAll('.join').forEach(j=>j.remove());
  const move=v=>{const b=box.getBoundingClientRect();box.scrollLeft+=v.clientX>b.right-24?12:v.clientX<b.left+24?-12:0;
   let n;while((n=me.previousElementSibling)&&v.clientX<n.getBoundingClientRect().right-n.offsetWidth/2)me.after(n);
   while((n=me.nextElementSibling)?.classList.contains('ch')&&v.clientX>n.getBoundingClientRect().left+n.offsetWidth/2)me.before(n)};
@@ -372,7 +477,7 @@ $('paint').onclose=function(){if(this.returnValue!=='ok'){inked[1]=before;chip.s
 function stash([name,color]){if(name&&name!=='new'&&!BIN.some(b=>b[0]===name&&b[1]===color))BIN.push([name,color])}
 function drawBin(){
  $('crate').replaceChildren(...BIN.map((b,i)=>{
-  const dot=el('i',{}),card=el('div',{className:'single',title:b[0],onpointerdown(e){if(e.target.tagName!=='BUTTON'&&(e.pointerType==='mouse'||e.target.className==='grip'))pull(e,b)}},
+  const dot=el('i',{}),card=el('div',{className:'card single',title:b[0],onpointerdown(e){if(e.target.tagName!=='BUTTON'&&(e.pointerType==='mouse'||e.target.className==='grip'))pull(e,b)}},
    el('div',{className:'grip'}),dot,el('span',{textContent:b[0]}),el('button',{textContent:'×',title:'delete single',onclick(){BIN.splice(i,1);drawBin();changed()}}));
   dot.style.background=b[1];return card}));
  if(!BIN.length)$('crate').append('name a track and it lands here');
@@ -412,13 +517,15 @@ function fillProbe(){
 function build(keepCards){
  const T=S.tracks[cur],g=seamOf(S.knob);
  $('world').replaceChildren(knob('edge wiggle',100,'edge_wiggle'),knob('noise size',6,'cell',S.knob,v=>(128<<v)+'b'));
- const seam=g===2?knob('wall',100,'wall'):knob('gate',200,'gate');
- if(S.knob.blobs)seam.append(el('div',{className:'seg'},...['gate','wall'].map((n,i)=>el('button',{textContent:n,className:g===i+1?'on':'',onclick(){S.knob.gate_on=i+1;build();changed()}}))));
- const mode=el('button',{role:'switch',ariaLabel:'blob tapes',onclick(){S.knob.blobs=S.knob.blobs?0:1;build();changed()}});mode.setAttribute('aria-checked',!!S.knob.blobs);
- const size=knob('tape size',100,'track_scale');size.append(el('div',{className:'switch'},'corridor',mode,'blobs'));
- const from=el('div',{className:'seg'},...['noise','paint'].map((n,i)=>el('button',{textContent:n,className:S.knob.dial_paint===i?'on':'',onclick(){S.knob.dial_paint=i;if(!i)$('brush').close();build();changed();if(i)openBrush()}})));
- size.append(el('div',{},'tracks from',from));
- $('playback').replaceChildren(size,seam);
+ const flip=(top,bottom,down,set,locked=false)=>{  /* two-way switch: up picks the top label, down the bottom */
+  const b=el('button',{role:'switch',ariaLabel:top+' or '+bottom,disabled:locked,onclick(){set(!down)}});b.setAttribute('aria-checked',down);
+  const name=(t,d)=>el('span',{textContent:t,className:d===down?'on':'',onclick(){if(!locked)set(d)}});
+  return el('div',{className:'flip'},name(top,false),b,name(bottom,true))};
+ $('playback').replaceChildren(knob('tape size',100,'track_scale'),
+  flip('corridor','blobs',!!S.knob.blobs,d=>{S.knob.blobs=+d;build();changed()}),
+  flip('noise','paint',!!S.knob.dial_paint,d=>{S.knob.dial_paint=+d;if(!d)$('brush').close();build();changed();if(d)openBrush()}),
+  flip('gate','wall',g===2,d=>{S.knob.gate_on=d?2:1;build();changed()},!S.knob.blobs),
+  g===2?knob('wall',100,'wall'):knob('gate',200,'gate'));
  const full=S.tracks.length>=8;
  if(keepCards)$('tabs').querySelectorAll('[data-t]').forEach(c=>c.classList.toggle('on',+c.dataset.t===cur));
  else buildTapes(full);
@@ -427,16 +534,22 @@ function build(keepCards){
  fillProbe();
  const keep=$('tape').scrollLeft;
  const shift=(i,d)=>{if(T[i+d])rearrange(()=>[T[i],T[i+d]]=[T[i+d],T[i]])};
- $('tape').replaceChildren(...T.map((t,i)=>{const c=el('div',{className:'ch'},
+ $('tape').replaceChildren(...T.flatMap((t,i)=>{const c=el('div',{className:'card ch'},
   el('div',{className:'grip',title:'drag to reorder',onpointerdown:grab}),
   el('button',{className:'chip',title:'color',ariaLabel:t[0]+' color',onclick(){pick(t,this)}}),
-  el('input',{type:'text',value:t[0],title:t[0],oninput(){t[0]=this.value.replace(/[,\n]/g,' ');this.title=t[0];fillProbe();changed()},onchange(){stash(t);drawBin();changed()}}),
-  el('input',{type:'range',min:1,max:30,step:'any',value:t[2],ariaLabel:t[0]+' width',oninput(){t[2]=Math.round(this.value);changed()}}),
+  el('input',{type:'text',value:t[0],title:t[0],onfocus(){this.was=t[0]},oninput(){t[0]=this.value.replace(/[,\n]/g,' ');this.title=t[0];fillProbe();changed()},
+   onchange(){if(this.was in S.heights)S.heights[t[0]]??=S.heights[this.was];this.was=t[0];c.querySelector('.y input').value=heightOf(t[0]);stash(t);drawBin();changed()}}),
+  el('label',{className:'y',title:'ground height in the datapack (water is 63)'},'y',el('input',{type:'number',min:-50,max:250,value:heightOf(t[0]),
+   onchange(){S.heights[t[0]]=Math.min(250,Math.max(-50,Math.round(+this.value||0)));T.forEach((e,j)=>{if(e[0]===t[0])$('tape').querySelector(`.ch[data-i="${j}"] .y input`).value=S.heights[t[0]]});changed()}})),
+  el('input',{type:'range',className:'fader',min:1,max:30,step:'any',value:t[2],ariaLabel:t[0]+' width',oninput(){t[2]=Math.round(this.value);changed()}}),
   el('div',{className:'r'},
    el('button',{textContent:'<',title:'move left',disabled:!i,onclick(){shift(i,-1)}}),
    el('button',{textContent:'×',title:'remove',disabled:T.length<2,onclick(){rearrange(()=>T.splice(i,1))}}),
    el('button',{textContent:'>',title:'move right',disabled:i===T.length-1,onclick(){shift(i,1)}})));
-  c.dataset.i=i;c.querySelector('.chip').style.background=t[1];return c}),
+  c.dataset.i=i;c.querySelector('.chip').style.background=t[1];
+  if(i===T.length-1)return[c];
+  const j=el('button',{className:'join'+(faded===t?' on':''),textContent:t[3]?'◆':'◇',title:`fade: ${t[0]} → ${T[i+1][0]}`,onclick(){faded=faded===t?null:t;build(true);drawFade()}});
+  return[c,j]}),
   el('button',{className:'plus',textContent:'+',title:'add a track at the end',disabled:total()>=64,
    onclick(){T.push(['new',hsv2hex(Math.random()*360,55,75),10]);build();changed();$('tape').scrollLeft=1e6}}));
  $('tape').scrollLeft=keep;
@@ -448,23 +561,26 @@ function buildTapes(full){
  const pct=()=>{const sum=S.share.slice(0,n).reduce((a,v)=>a+v,0);$('tabs').querySelectorAll('[data-t] span').forEach((e,i)=>e.textContent=Math.round(100*S.share[i]/sum)+'%')};
  const btn=(textContent,title,onclick,disabled=false)=>el('button',{textContent,title,onclick,disabled});
  $('tabs').replaceChildren(...S.tracks.map((t,i)=>{
-  const share=el('input',{type:'range',min:1,max:30,step:'any',value:S.share[i],disabled:n<2,ariaLabel:label(i)+' share',oninput(){S.share[i]=Math.round(this.value);pct();changed()}});
+  const share=el('input',{type:'range',className:'fader',min:1,max:30,step:'any',value:S.share[i],disabled:n<2,ariaLabel:label(i)+' share',oninput(){S.share[i]=Math.round(this.value);pct();changed()}});
   meters[`s.${i}`]=v=>{if(share.isConnected)share.value=v};
   const move=d=>{const o=S.tracks.map((_,j)=>j);[o[i],o[i+d]]=[o[i+d],o[i]];reorder(o)};
-  const c=el('div',{className:'tc'+(i===cur?' on':''),title:label(i),onpointerdown(){pickTape(i)},onfocusin(){pickTape(i)}},
+  const c=el('div',{className:'card tc'+(i===cur?' on':''),title:label(i),onpointerdown(){pickTape(i)},onfocusin(){pickTape(i)}},
    el('div',{className:'grip',title:'drag to reorder',onpointerdown:dragTape}),
+   ...(S.knob.dial_paint?[el('button',{className:'art',textContent:'painting',title:"open this tape's painting",onclick(){pickTape(i);openBrush()}})]:[]),
    el('input',{type:'text',value:S.names[i],placeholder:`tape ${i+1}`,maxLength:24,ariaLabel:'tape name',oninput(){S.names[i]=this.value.replace(/[,\n]/g,' ');c.title=label(i);build(true);changed()}}),
    share,el('span',{}),
    el('div',{className:'r'},btn('<','move left',()=>move(-1),!i),btn('×','remove tape',()=>removeTape(i),n<2),btn('>','move right',()=>move(1),i===n-1)),
-   el('div',{className:'r io'},btn('copy','duplicate this tape',()=>addTrack(structuredClone(S.tracks[i]),S.grid[i],S.names[i]),full),btn('save','save this tape on its own',()=>saveTape(i))));
+   el('div',{className:'r io'},btn('copy','duplicate this tape',()=>addTrack(structuredClone(S.tracks[i]),S.grid[i],S.names[i]),full),btn('save','save this tape on its own',()=>saveTape(i))),
+   el('div',{className:'r'},el('button',{textContent:'solo',className:'solo',title:'show only this tape (the datapack follows)',ariaPressed:solo===i,disabled:n<2,onclick(){solo=solo===i?-1:i;pickTape(i);buildTapes(full);changed()}})));
   c.dataset.t=i;return c}),
-  el('div',{className:'tc add'},btn('+','new tape, starting with the same first track',()=>addTrack([[...S.tracks[cur][0]],['new','#888888',10]]),full),btn('load','add a saved tape',()=>$('trackfile').click(),full)));
+  el('div',{className:'card tc add'},btn('+','new tape, starting with the same first track',()=>addTrack([structuredClone(S.tracks[cur][0]),['new','#888888',10]]),full),btn('load','add a saved tape',()=>$('trackfile').click(),full)));
  pct();$('tabs').scrollLeft=at;
 }
 function pickTape(i){if(i!==cur){cur=i;build(true);changed()}}
 function saveTape(i){const T=S.tracks[i],name=S.names[i];
  download(`tape_${(name||T[0][0]).replace(/[^\w -]/g,'_')}.csv`,trackCsv(T)+'\npainting,0,'+S.grid[i].join(',')+(name?'\nname,0,'+name:''))}
 function removeTape(i){
+ solo=-1;
  if(S.probe.startsWith('s.')){const j=+S.probe.slice(2);S.probe=j===i?'':'s.'+(j>i?j-1:j)}
  if(cur>i||cur===S.tracks.length-1)cur=Math.max(0,cur-1);
  rearrange(()=>{S.tracks.splice(i,1);S.share.splice(i,1);S.share.push(10);S.grid.splice(i,1);S.grid.push(packCompass());S.names.splice(i,1);S.names.push('');undo=null});
@@ -480,6 +596,7 @@ function dragTape(e){
  addEventListener('pointermove',move);addEventListener('pointerup',drop);addEventListener('pointercancel',drop);
 }
 function reorder(order){
+ solo=-1;
  if(S.probe.startsWith('s.'))S.probe='s.'+order.indexOf(+S.probe.slice(2));
  cur=order.indexOf(cur);undo=null;
  rearrange(()=>{for(const k of['tracks','grid','share','names']){const a=S[k];S[k]=[...order.map(i=>a[i]),...a.slice(order.length)]}});
@@ -495,9 +612,9 @@ $('boxx').onclick=()=>$('box').close();
 $('apply').onclick=()=>$('boxmsg').textContent=fromCsv($('csv').value)?'loaded':'no names found';
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('csv').value);$('boxmsg').textContent='copied'}catch{$('csv').select();$('boxmsg').textContent='selected, copy by hand'}};
 let saver=null;
-const enable=()=>{$('save').hidden=false;$('save').onclick=()=>download('terrain_tape.csv',toCsv())};
+const enable=()=>{$('pack').hidden=$('save').hidden=false;$('pack').onclick=()=>download('cg_mixtape_datapack.zip',zip(packFiles()));$('save').onclick=()=>download('cg_terrain_mixtape.csv',toCsv())};
 if(window.claude?.use)window.claude.use('downloads').then(d=>{if(d){saver=(filename,data)=>d.save({filename,data});enable()}});
-else{saver=async(filename,data)=>{const a=el('a',{href:URL.createObjectURL(new Blob([data],{type:'text/csv'})),download:filename});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};enable()}  /* opened on its own */
+else{saver=async(filename,data)=>{const a=el('a',{href:URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:'text/csv'})),download:filename});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};enable()}  /* opened on its own */
 
 /* ---- compass paint: a brush on the 12x12 cell, wrapping at its edges ---- */
 const cell=$('cell'),cx2=cell.getContext('2d');let mode='up',undo=null;
@@ -552,6 +669,52 @@ $('brushx').onclick=()=>{$('brush').close();redraw()};
 $('brushbar').onpointerdown=function(e){if(e.target.tagName==='BUTTON')return;e.preventDefault();const d=$('brush').getBoundingClientRect(),dx=e.clientX-d.left,dy=e.clientY-d.top;
  this.setPointerCapture(e.pointerId);this.onpointermove=v=>{const b=$('brush');b.style.left=Math.min(innerWidth-b.offsetWidth,Math.max(0,v.clientX-dx))+'px';b.style.top=Math.min(innerHeight-40,Math.max(0,v.clientY-dy))+'px'};
  this.onpointerup=this.onpointercancel=()=>this.onpointermove=null};
+
+/* ---- fade editor: across = the dial around the join, up = how much of the next track ---- */
+const curve=$('curve'),kx=curve.getContext('2d'),CW=420,CH=150,STRIP=22,PAD=12;
+function fadeCtx(){const T=S.tracks[cur],i=T.indexOf(faded);if(i<0||i===T.length-1)return null;
+ const a=T[i],b=T[i+1],sum=T.reduce((n,e)=>n+e[2],0),max=fadeMax(a,b,sum),f=fadeOf(a),w=Math.min(f.w,max),join=T.slice(0,i+1).reduce((n,e)=>n+e[2],0)/sum;
+ return{a,b,f,w,max,join,X:t=>CW/2+(t-.5)*w/max*(CW-2*PAD),Y:y=>CH-PAD-y*(CH-2*PAD)}}
+function drawFade(){
+ const c=fadeCtx();$('fadebox').hidden=!c;if(!c)return;
+ const{a,b,f,w,max,join,X,Y}=c,s=edgeShift(f,max),ex=CW/2+s/max*(CW-2*PAD);$('fadename').textContent=`fade · ${a[0]} → ${b[0]} · ${Math.round(w*100)}% of tape · biome edge ${(1.2*(join+s)-.6).toFixed(3)}${f.b==null?' (auto)':''}`;
+ kx.clearRect(0,0,CW,CH+STRIP);kx.globalAlpha=.45;kx.fillStyle=a[1];kx.fillRect(0,0,CW/2,CH);kx.fillStyle=b[1];kx.fillRect(CW/2,0,CW/2,CH);kx.globalAlpha=1;
+ kx.strokeStyle='#fff';kx.lineWidth=2;kx.beginPath();kx.moveTo(0,Y(0));
+ for(let i=0;i<=80;i++)kx.lineTo(X(i/80),Y(curveAt(f,i/80)));kx.lineTo(CW,Y(1));kx.stroke();
+ const dot=(x,y,fill)=>{kx.beginPath();kx.arc(x,y,7,0,7);kx.fillStyle=fill;kx.fill();kx.strokeStyle='#000';kx.stroke()};
+ dot(X(0),Y(0),'#fff');dot(X(1),Y(1),'#fff');f.p.forEach(q=>dot(X(q[0]),Y(q[1]),'#ffb02e'));
+ kx.fillStyle=a[1];kx.fillRect(0,CH,ex,STRIP);kx.fillStyle=b[1];kx.fillRect(ex,CH,CW-ex,STRIP);
+ kx.lineWidth=1;kx.strokeStyle='#000';kx.setLineDash([4,4]);kx.beginPath();kx.moveTo(ex,0);kx.lineTo(ex,CH);kx.stroke();kx.setLineDash([]);
+ kx.fillStyle='#fff';kx.fillRect(ex-5,CH+1,10,STRIP-2);kx.strokeRect(ex-5,CH+1,10,STRIP-2);
+}
+let held=null;
+const at=e=>{const r=curve.getBoundingClientRect();return[(e.clientX-r.left)*CW/r.width,(e.clientY-r.top)*(CH+STRIP)/r.height]};
+const two=v=>Math.round(v*100)/100;
+curve.onpointerdown=e=>{
+ const c=fadeCtx();if(!c)return;e.preventDefault();const[x,y]=at(e),had=c.a[3],f=c.a[3]||(c.a[3]=structuredClone(fadeOf(c.a))),near=(px,py)=>Math.hypot(x-px,y-py)<18;
+ held=y>=CH?'biome':f.p.find(q=>near(c.X(q[0]),c.Y(q[1])))||(near(c.X(0),c.Y(0))||near(c.X(1),c.Y(1))?'end':null);
+ if(!held){const t=(x-c.X(0))/(c.X(1)-c.X(0));
+  if(t>.02&&t<.98&&f.p.length<6&&Math.abs(y-c.Y(curveAt(f,t)))<22){held=[two(t),two(curveAt(f,t))];f.p.push(held);f.p.sort((m,n)=>m[0]-n[0])}}
+ if(held)curve.setPointerCapture(e.pointerId);else if(!had)c.a.length=3;  /* a miss leaves the join untouched */
+ if(held==='biome')slide(c,x);
+ build(true);changed();
+};
+const slide=(c,x)=>c.a[3].b=Math.round(Math.max(-.5,Math.min(.5,(x-CW/2)/(CW-2*PAD)))*c.max*2000)/2000;
+curve.onpointermove=e=>{
+ const c=fadeCtx();if(!c||!held)return;const[x,y]=at(e),f=c.a[3];
+ if(held==='biome')slide(c,x);
+ else if(held==='end')f.w=Math.max(.01,two(Math.min(c.max,Math.abs(x-CW/2)/(CW/2-PAD)*c.max)));
+ else{const i=f.p.indexOf(held),lo=i?f.p[i-1][0]+.02:.02,hi=i<f.p.length-1?f.p[i+1][0]-.02:.98;
+  held[0]=two(Math.min(hi,Math.max(lo,(x-c.X(0))/(c.X(1)-c.X(0)))));held[1]=two(unit((CH-PAD-y)/(CH-2*PAD)));}
+ changed();
+};
+curve.onpointerup=e=>{const c=fadeCtx(),[x,y]=at(e);
+ if(c&&Array.isArray(held)&&(y<-20||y>CH+STRIP+20||x<-20||x>CW+20)){c.a[3].p.splice(c.a[3].p.indexOf(held),1);changed()}
+ held=null};
+curve.onpointercancel=()=>held=null;
+$('fadereset').onclick=()=>{const c=fadeCtx();if(c){delete c.a[3];c.a.length=3;build(true);changed()}};
+$('fadeauto').onclick=()=>{const c=fadeCtx();if(c&&c.a[3]){delete c.a[3].b;changed()}};
+$('fadex').onclick=()=>{faded=null;build(true);drawFade()};
 
 /* ---- drag, wheel, pinch ---- */
 const pts=new Map();
