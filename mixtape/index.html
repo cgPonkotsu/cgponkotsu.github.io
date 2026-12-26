@@ -95,9 +95,9 @@ textarea{height:300px;font-size:11px}label button{margin:0}
 <section class="rack"><h2>curve</h2><svg id="plot" class="well"></svg>
  <div class="point"><span id="at">no point picked</span><span class="vbox">value <span class="scrub"><button data-v="pval" data-d="-0.05">−</button><input type="number" id="pval" step="0.05" title="drag up or down to scrub (shift = fine)"><button data-v="pval" data-d="0.05">+</button></span></span><span class="vbox">derivative <span class="scrub"><button data-v="pder" data-d="-0.1">−</button><input type="number" id="pder" step="0.1" title="drag up or down to scrub (shift = fine)"><button data-v="pder" data-d="0.1">+</button></span></span></div>
  <div class="help">drag point: move · scroll on point: derivative (shift = fine) · right-click: delete · double-click: add<br>drag background: pan · scroll background: zoom</div>
- <button id="home">reset view</button><button id="fit">fit curve</button><button id="sealine" class="on" aria-pressed="true">sea level</button></section>
+ <button id="home">reset view</button><button id="fit">fit curve</button><button id="sealine" class="on" aria-pressed="true">sea level</button><button id="lock" aria-pressed="false" title="points can not be dragged left or right">lock</button><button id="adjust">adjustment</button></section>
 <section class="rack"><h2 id="bhead">noise B in table A</h2>
- <label><span>inject</span><select id="inj"><option value="b">noise B</option><option>x gradient</option><option>z gradient</option><option>waffle iron</option><option>abs(noise B)</option><option>3d noise B</option><option value="custom">custom function</option></select><button id="injedit" hidden>edit</button></label>
+ <label><span>tape injects</span><select id="inj"><option value="b">noise B</option><option>x gradient</option><option>z gradient</option><option>waffle iron</option><option>abs(noise B)</option><option>3d noise B</option><option value="custom">custom function</option></select><button id="injedit" hidden>edit</button></label>
  <div id="knobs" class="knobs"></div>
  <details><summary>Injection-Mapping Mod Matrix (for nerds)</summary><div id="matrix"></div></details>
  </section>
@@ -107,6 +107,10 @@ textarea{height:300px;font-size:11px}label button{margin:0}
  <label><span>blocks wide</span><select id="width"><option>128</option><option>192</option><option>256</option><option selected>512</option><option>1024</option><option>2048</option></select></label>
  <label><span>resolution</span><select id="detail"><option value="16">SUPER ROUGH</option><option value="32">very rough</option><option value="64">rough</option><option value="128" selected>normal</option><option value="192">fine</option><option value="384">very fine (heavy)</option></select></label>
  <div class="help">This does <i>not</i> change the scale of the terrain, just the viewport window.</div></dialog>
+<dialog id="adj"><h2>adjust every spline on this tape</h2>
+ <label><span>offset</span><input type="number" id="adjoff" step="0.05" value="0"></label><div class="help" id="adjblocks"></div>
+ <label><span>stretch</span><input type="number" id="adjstr" step="0.05" min="0.05" value="1"></label>
+ <div class="help">stretch pivots on sea level. tracks are shared, so these also move on any other tape that has them.</div><button id="adjok">apply</button><button id="adjno">close</button></dialog>
 <dialog id="fnbox"><h2>inject this instead of noise B</h2><textarea id="fn" spellcheck="false" placeholder="paste one density function (JSON)"></textarea><div class="help">vanilla noises are real, with their scales and shifts. other noises and references to other files get a stand-in you pick under "what feeds it", or swap them for numbers.</div><div id="fnerr" class="help"></div><button id="fnok">use it</button><button id="fncancel">cancel</button></dialog>
 <dialog id="pastebox"><h2 id="pastehead">paste a spline</h2><textarea id="json" spellcheck="false" placeholder="paste one spline (JSON)"></textarea><div id="pasteerr" class="err"></div><button id="pasteok">use it</button><button id="pastecancel">cancel</button></dialog>
 </aside>
@@ -341,7 +345,7 @@ svg.onpointermove=e=>{if(!grab)return;const dx=e.clientX-grab.x,dy=e.clientY-gra
  if(grab.i===null){const{k}=size();view.x=grab.view.x-dx/k;view.y=grab.view.y+dy/k;return curve()}
  const P=points(),i=grab.i,p=P[i],{k}=size(),x=grab.loc+dx/k,y=grab.val-dy/k;  /* move by how far you dragged, so it never jumps to the pointer */
  if(grab.bend){p.derivative=snap(grab.d-dy/40);share(p)}
- else{const to=snap(Math.max(i?P[i-1].location+.01:-1e9,Math.min(i<P.length-1?P[i+1].location-.01:1e9,x))),from=p.location;tables_().forEach(Q=>Q.forEach(q=>{if(q.location===from)q.location=to}));if(typeof p.value==='number')p.value=snap(y)}
+ else{const to=lock?p.location:snap(Math.max(i?P[i-1].location+.01:-1e9,Math.min(i<P.length-1?P[i+1].location-.01:1e9,x))),from=p.location;tables_().forEach(Q=>Q.forEach(q=>{if(q.location===from)q.location=to}));if(typeof p.value==='number')p.value=snap(y)}
  changed()};
 svg.onpointerup=svg.onpointercancel=()=>grab=null;
 svg.oncontextmenu=e=>{e.preventDefault();grab=null;const i=e.target.dataset.i;if(i!==undefined&&isSpline(root))removePoint(+i)};
@@ -355,6 +359,15 @@ svg.addEventListener('wheel',e=>{if(!isSpline(root))return;e.preventDefault();co
 for(const[id,key]of[['pval','value'],['pder','derivative']])$(id).oninput=function(){const p=isSpline(root)&&points()[sel],v=parseFloat(this.value);if(p&&Number.isFinite(v)){p[key]=v;if(key==='derivative')share(p);changed()}};
 let sea=true;const seaShow=()=>{$('sealine').className=sea?'on':'';$('sealine').ariaPressed=sea};
 $('sealine').onclick=()=>{sea=!sea;seaShow();curve();draw()};
+let lock=false,members=[];const lockShow=()=>{$('lock').className=lock?'on':'';$('lock').ariaPressed=lock};
+$('lock').onclick=()=>{lock=!lock;lockShow()};
+/* offset and stretch (about sea level) for the tape the editor was opened from */
+const adjSay=()=>{const o=+$('adjoff').value||0;$('adjblocks').textContent=`${Math.round(o*1280)/10} blocks ${o<0?'down':'up'}`};
+$('adjoff').oninput=adjSay;$('adjust').onclick=()=>{$('adjoff').value=0;$('adjstr').value=1;adjSay();$('adj').showModal()};$('adjno').onclick=()=>$('adj').close();
+function adjust(off,str){
+ const value=v=>typeof v==='number'?snap(-.7+(v+.7)*str+off):(points(v.spline||v),v),points=o=>o.points.forEach(p=>{p.value=value(p.value);if(p.derivative)p.derivative=snap(p.derivative*str);if(p.nudge)p.nudge=snap(p.nudge*str)});
+ for(const i of members)points(slots[i].spline||slots[i]);shape='';changed()}
+$('adjok').onclick=()=>{const off=+$('adjoff').value||0,str=+$('adjstr').value;if(str>0)adjust(off,str);$('adj').close()};
 $('home').onclick=()=>{view={...HOME};curve()};
 $('fit').onclick=()=>{if(!isSpline(root))return;const P=points(),xs=P.map(p=>p.location),ys=P.map(p=>at0(p.value)),mid=a=>(Math.min(...a)+Math.max(...a))/2,len=a=>Math.max(...a)-Math.min(...a),{w,h}=size();
  view={x:mid(xs),y:mid(ys),span:Math.max(.2,len(xs)*1.2,len(ys)*1.2*w/h)};curve()};
@@ -482,11 +495,12 @@ const flatAt=y=>Math.round(((y-63)/128-.7)*100)/100+0;  /* the editor's ruler: -
 function report(){if(quiet)return;const splines={};
  slots.forEach((o,i)=>{const y=flatAt(tracks[i].y),P=(o.spline||o).points;
   if(o.b||P.some(p=>p.value!==y||p.derivative||p.nudge)){const{name,...t}=o;splines[name]=t}else splines[tracks[i].name]=null});
- const msg={splines,setup:{inject,wires,world:{...B},width:$('width').value,detail:$('detail').value,sea}},s=JSON.stringify(msg);
+ const msg={splines,inject,setup:{wires,world:{...B},width:$('width').value,detail:$('detail').value,sea,lock}},s=JSON.stringify(msg);
  if(s!==sent){sent=s;parent.postMessage({sw:'state',...msg},'*')}}
 for(const t of['change','input','click','pointerup','keyup','wheel'])document.addEventListener(t,()=>setTimeout(report),{passive:true});
 addEventListener('message',e=>{const d=e.data;if(e.source!==parent||d?.sw!=='open')return;tracks=d.tracks;const u=d.setup;
- if(u){if(u.world)B={...B,...u.world};wires=u.wires||{};setInject(u.inject||{on:false,fn:null});for(const k of['width','detail'])if(u[k])$(k).value=u[k];sea=u.sea!==false;seaShow()}
+ if(u){if(u.world)B={...B,...u.world};wires=u.wires||{};for(const k of['width','detail'])if(u[k])$(k).value=u[k];sea=u.sea!==false;seaShow();lock=!!u.lock;lockShow()}
+ members=d.members;setInject(d.inject||{on:false,fn:null});
  const spots=[...new Set(Object.values(d.splines).flatMap(o=>(o.spline||o).points.map(p=>p.location)))].sort((a,b)=>a-b);
  if(!spots.length)spots.push(-1,-.5,0,.5,1);
  slots=tracks.map(t=>{const o=d.splines[t.name]?structuredClone(d.splines[t.name]):{type:'minecraft:spline',spline:{coordinate:'input',points:spots.map(location=>({location,value:flatAt(t.y),derivative:0}))}};o.name=t.name;return o});
@@ -775,12 +789,50 @@ function packFiles(){
  if(!spots.length)spots.push(-1,-.5,0,.5,1);
  /* what the tables read: the editor's noise A (or B, if wired so) */
  const inputs={},input=b=>inputs[b]??=df(b?'input_b':'input',cache({type:'minecraft:noise',noise:'minecraft:surface_swamp',xz_scale:b?world.sb??.024:world.sa??.016,y_scale:0,...(b?{shift_y:world.yb??1}:{})}));
- const carved=o=>({coordinate:typeof o.coordinate==='object'?o.coordinate:input(wires[o.coordinate]==='noise B'),
-  points:o.points.map(p=>({location:p.location,value:typeof p.value==='number'?p.value:carved(p.value.spline||p.value),derivative:p.derivative||0}))});
+ /* ---- injection: each tape has its own signal; each track says how much of it goes where ---- */
+ const sb=world.sb??.024,sa=world.sa??.016,yb=world.yb??1,mul=(n,x)=>op('mul',four(n),x);
+ const swamp=(xz_scale,y_scale,extra={})=>({type:'minecraft:noise',noise:'minecraft:surface_swamp',xz_scale,y_scale,...extra});
+ const wave=axis=>({type:'minecraft:gradient',axis,from_coordinate:0,to_coordinate:128,from_value:-1,to_value:1,tiling:'mirrored_repeat'}),noiseB=y=>swamp(sb,y,{shift_y:yb});
+ const PRESET={'x gradient':()=>wave('x'),'z gradient':()=>wave('z'),'waffle iron':()=>op('mul',.5,op('add',wave('x'),wave('z'))),'abs(noise B)':()=>({type:'minecraft:abs',input:noiseB(0)}),'3d noise B':()=>noiseB(sb)};
+ /* a pasted function, made safe for 26.3: references read the wired input, removed types are swapped */
+ const modern=o=>{if(typeof o==='number')return o;if(typeof o==='string')return input(wires[o]==='noise B');
+  const t=String(o.type).replace('minecraft:','');
+  if(t==='spline')return{type:'minecraft:spline',spline:modernSpline(o.spline)};
+  if(t==='constant')return o.argument??o.value;
+  if(t==='interpolated')return modern(o.input??o.argument);
+  if(['cache_once','cache_2d','flat_cache'].includes(t))return cache(modern(o.input??o.argument));
+  if(t==='noise'&&String(o.noise).includes(':')&&!o.noise.startsWith('minecraft:'))return input(false);
+  const out={type:'minecraft:'+(t==='y_clamped_gradient'?'gradient':t)};if(t==='y_clamped_gradient')out.axis='y';
+  for(const[k,x]of Object.entries(o))if(k!=='type'){const key={argument:'input',argument1:'left',argument2:'right',from_y:'from_coordinate',to_y:'to_coordinate'}[k]||k;out[key]=['axis','tiling','noise'].includes(k)?x:modern(x)}
+  return out};
+ const modernSpline=s=>typeof s==='number'?s:{coordinate:modern(s.coordinate),points:s.points.map(p=>({location:p.location,value:modernSpline(p.value?.spline??p.value),derivative:p.derivative||0}))};
+ let signal;const injector=()=>{if(signal)return signal;
+  const made=which.map(i=>{const v=S.tracks[i].inject??S.editor?.setup?.inject;return v?.on&&(PRESET[v.preset]||v.fn!==null&&v.fn!==undefined)?(PRESET[v.preset]?PRESET[v.preset]():modern(v.fn)):noiseB(0)});
+  if(new Set(made.map(f=>JSON.stringify(f))).size===1)return signal=df('custom_functions/injector',cache(made[0]));
+  const each=made.map((f,t)=>df('custom_functions/injections/tape_'+t,cache(f)));
+  return signal=df('custom_functions/injector',cache({type:'minecraft:interval_select',input:tape,thresholds:made.slice(1).map((_,t)=>t+.5),functions:each}))};
+ /* the table's own input, warped and nudged by the knobs */
+ const carve=(o,b,track)=>{const name=o.coordinate,isB=wires[name]==='noise B';let main;
+  const own=()=>{if(main)return main;const{before=0,warp=0,warpz=0,warpy=0}=b;
+   if(!(before||warp||warpz||warpy))return main=input(isB);
+   const s=isB?sb:sa,extra={};
+   if(warp)extra.shift_x=mul(warp*200*s,injector());
+   if(warpz)extra.shift_z=mul(warpz*200*s,injector());
+   const lift=warpy?mul(warpy*3.2,injector()):null;
+   if(lift||isB)extra.shift_y=lift?isB?op('add',yb,lift):lift:yb;
+   let f=warp||warpz||warpy?swamp(s,0,extra):input(isB);
+   if(before)f=op('add',f,mul(before,injector()));
+   return main=df('tables_input/'+track,cache(f))};
+  const coord=c=>typeof c==='object'?modern(c):c===name?own():input(wires[c]==='noise B');
+  /* a point's matrix nudge: a spline value can't hold a function, but a one-point spline on the signal is value + n * signal */
+  const leaf=(v,n)=>typeof v==='number'?n?{coordinate:injector(),points:[{location:0,value:v,derivative:n}]}:v:nest(v.spline||v,n);
+  const nest=(s,n,top)=>({coordinate:coord(s.coordinate),points:s.points.map(p=>({location:p.location,value:leaf(p.value,top?p.nudge||0:n),derivative:p.derivative||0}))});
+  return nest(o,0,true)};
  const names={},tables={},table=track=>{if(tables[track])return tables[track];
   const base=track.toLowerCase().replace(/[^a-z0-9_]+/g,'_')||'track';let b=base;for(let n=1;Object.values(names).includes(b);n++)b=base+'_'+n;names[track]=b;
   const flat=Math.round(((heightOf(track)-63)/128-.7)*100)/100+0,o=saved[track]?saved[track].spline||saved[track]:{coordinate:'input',points:spots.map(x=>point(x,flat))};
-  return tables[track]=df('tables/'+b,{type:'minecraft:spline',spline:carved(o)})};
+  const knobs=saved[track]?.b||{},f={type:'minecraft:spline',spline:carve(o,knobs,b)};
+  return tables[track]=df('tables/'+b,knobs.after?op('add',f,mul(knobs.after,injector())):f)};
  /* along one tape: a table, or a lerp of two neighbours inside a fade. interval_select only runs the one in use */
  const blend=({T,joins})=>{const cuts=[],funcs=[table(T[0][0])];
   const cutAt=(x,f)=>{if(cuts.length&&x<=cuts.at(-1))funcs[funcs.length-1]=f;else{cuts.push(x);funcs.push(f)}};
@@ -835,12 +887,12 @@ function zip(files){
 const trackLines=t=>[['tape',...t.map(e=>e[0])],['widths',...t.map(e=>e[2])],['colors',...t.map(e=>e[1])],['fades',...t.map(e=>e[3]?[e[3].w,...e[3].p.map(q=>q.join(':')),...(e[3].b==null?[]:['@'+e[3].b])].join('|'):'-')]];
 const trackCsv=t=>trackLines(t).map(l=>l.join(',')).join('\n');
 const toCsv=()=>[...S.tracks.flatMap(trackLines),
- ...['knob','seed','view','lfo'].flatMap(g=>Object.entries(S[g]).map(([k,v])=>[k==='tracks'?'track_seed':g==='lfo'?'lfo_'+k:k,Math.round(v*100)/100])),['probe',S.probe],...(Object.keys(S.heights).length?[['heights',...Object.entries(S.heights).map(q=>q.join(':'))]]:[]),['share',...S.share],...S.tracks.flatMap((_,t)=>S.names[t]?[['name',t,S.names[t]]]:[]),...S.tracks.map((_,t)=>['painting',t,...S.grid[t]]),...BIN.map(b=>['single',...b]),...(S.editor?[['editor',encodeURIComponent(JSON.stringify(S.editor))]]:[])].map(l=>l.join(',')).join('\n');
+ ...['knob','seed','view','lfo'].flatMap(g=>Object.entries(S[g]).map(([k,v])=>[k==='tracks'?'track_seed':g==='lfo'?'lfo_'+k:k,Math.round(v*100)/100])),['probe',S.probe],...(Object.keys(S.heights).length?[['heights',...Object.entries(S.heights).map(q=>q.join(':'))]]:[]),['share',...S.share],...S.tracks.flatMap((_,t)=>S.names[t]?[['name',t,S.names[t]]]:[]),...S.tracks.map((_,t)=>['painting',t,...S.grid[t]]),...S.tracks.flatMap((T,t)=>T.inject?[['inject',t,encodeURIComponent(JSON.stringify(T.inject))]]:[]),...BIN.map(b=>['single',...b]),...(S.editor?[['editor',encodeURIComponent(JSON.stringify(S.editor))]]:[])].map(l=>l.join(',')).join('\n');
 const unit=v=>Math.min(1,Math.max(0,+v||0));
 function readFade(text){if(!text||text==='-')return[];const[w,...p]=text.split('|'),b=+(p.find(q=>q[0]==='@')||'').slice(1)||0,f={w:unit(w),p:p.filter(q=>q[0]!=='@').slice(0,6).map(q=>q.split(':').map(unit)).sort((a,b)=>a[0]-b[0])};
  if(p.some(q=>q[0]==='@'))f.b=Math.max(-.5,Math.min(.5,b));return[f]}
 function parse(text){
- const next=structuredClone(START),read=[],singles=[];
+ const next=structuredClone(START),read=[],singles=[],injects=[];
  for(const line of text.split(/\r?\n/)){
   let[key,...rest]=line.split(',').map(s=>s.trim()).filter(Boolean);if(!key)continue;
   if(key==='track_seed')key='tracks';
@@ -853,6 +905,7 @@ function parse(text){
   if(key==='name'){const at=+rest.shift();if(at>=0&&at<8&&Number.isInteger(at))next.names[at]=rest.join(' ').slice(0,24);continue}
   if(key==='heights'){for(const q of rest){const c=q.lastIndexOf(':');if(c>0&&Number.isFinite(+q.slice(c+1)))next.heights[q.slice(0,c)]=Math.min(250,Math.max(-50,Math.round(+q.slice(c+1))))}continue}
   if(key==='editor'){try{next.editor=JSON.parse(decodeURIComponent(rest[0]))}catch{}continue}
+  if(key==='inject'){try{injects[+rest[0]]=JSON.parse(decodeURIComponent(rest[1]))}catch{}continue}
   if(key==='probe'){next.probe=rest[0]||'';continue}
   if(key.startsWith('lfo_')){const k=key.slice(4);if(Object.hasOwn(next.lfo,k)&&Number.isFinite(+rest[0]))next.lfo[k]=+rest[0];continue}
   const g=['knob','seed','view'].find(g=>Object.hasOwn(next[g],key));
@@ -864,6 +917,7 @@ function parse(text){
  let room=64;
  next.tracks=read.map(t=>{const out=t.names.slice(0,room).map((n,i)=>[n,/^#[0-9a-f]{6}$/i.test(t.colors[i])?t.colors[i]:COLOR[n]||'#888888',Math.min(30,Math.max(1,+t.widths[i]||10)),...readFade(t.fades[i])]);room-=out.length;return out}).filter(t=>t.length).slice(0,8);
  if(!next.tracks.length)return null;
+ next.tracks.forEach((t,i)=>{if(injects[i])t.inject=injects[i]});
  next.singles=singles;
  next.view.zoom=Math.min(20,Math.max(.25,next.view.zoom));
  if(next.knob.gate_on!==2){next.knob.gate_on=1;next.knob.gate||=40}  /* old skip saves become gate */
@@ -877,17 +931,17 @@ function changed(){queueMicrotask(drawFade);if($('cell')&&typeof drawCell==='fun
 let swFor=null;
 function openEditor(tape,i){
  const names=[...new Set(S.tracks.flat().map(t=>t[0]))],name=S.tracks[tape][i][0];
- swFor={tracks:names.map(n=>({name:n,y:heightOf(n)})),current:names.indexOf(name),world:S};
+ swFor={tracks:names.map(n=>({name:n,y:heightOf(n)})),current:names.indexOf(name),world:S,tape:S.tracks[tape],members:[...new Set(S.tracks[tape].map(t=>names.indexOf(t[0])))]};
  $('swhead').textContent='spline: '+name;
  $('swhold').replaceChildren(Object.assign(document.createElement('iframe'),{allow:'clipboard-write',title:'spline editor',srcdoc:$('swsrc').textContent.replaceAll('<\\/script','<'+'/script')}));
  $('sw').showModal();
 }
 addEventListener('message',e=>{const f=$('swhold').firstChild;if(!f||e.source!==f.contentWindow||!swFor||swFor.world!==S)return;const d=e.data;
  if(d.sw==='ready'){const ed=S.editor||{},splines=Object.fromEntries(swFor.tracks.flatMap(t=>ed.splines?.[t.name]?[[t.name,ed.splines[t.name]]]:[]));
-  return f.contentWindow.postMessage({sw:'open',tracks:swFor.tracks,current:swFor.current,splines,setup:ed.setup},'*')}
+  return f.contentWindow.postMessage({sw:'open',tracks:swFor.tracks,current:swFor.current,splines,setup:ed.setup,members:swFor.members,inject:swFor.tape.inject??ed.setup?.inject},'*')}
  if(d.sw!=='state')return;const ed=S.editor??={},all=ed.splines??={};
  for(const[n,o]of Object.entries(d.splines))if(o)all[n]=o;else delete all[n];
- ed.setup=d.setup;$('csv').value=toCsv();try{localStorage.setItem(KEY,$('csv').value)}catch{}});
+ ed.setup={...d.setup,inject:ed.setup?.inject};swFor.tape.inject=d.inject;$('csv').value=toCsv();try{localStorage.setItem(KEY,$('csv').value)}catch{}});
 $('swx').onclick=()=>$('sw').close();
 $('sw').onclose=()=>{$('swhold').replaceChildren();swFor=null;build()};
 
@@ -1050,7 +1104,7 @@ function buildTapes(full){
 }
 function pickTape(i){if(i!==cur){cur=i;build(true);changed()}}
 function saveTape(i){const T=S.tracks[i],name=S.names[i];
- download(`tape_${(name||T[0][0]).replace(/[^\w -]/g,'_')}.csv`,trackCsv(T)+'\npainting,0,'+S.grid[i].join(',')+(name?'\nname,0,'+name:''))}
+ download(`tape_${(name||T[0][0]).replace(/[^\w -]/g,'_')}.csv`,trackCsv(T)+'\npainting,0,'+S.grid[i].join(',')+(name?'\nname,0,'+name:'')+(T.inject?'\ninject,0,'+encodeURIComponent(JSON.stringify(T.inject)):''))}
 function removeTape(i){
  solo=-1;
  if(S.probe.startsWith('s.')){const j=+S.probe.slice(2);S.probe=j===i?'':'s.'+(j>i?j-1:j)}
