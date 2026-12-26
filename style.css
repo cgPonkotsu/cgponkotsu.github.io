@@ -1,6 +1,6 @@
 :root{--bg:#777;--box:#aaa;--in:#ccc;--ink:#000;--bar:linear-gradient(#ff5,#5ff)}
-*{box-sizing:border-box}
-body{margin:0 auto;max-width:1200px;padding:12px;background:var(--bg);color:var(--ink);font:14px/1.4 monospace}
+*{box-sizing:border-box;line-height:1em}
+body{margin:0 auto;max-width:1200px;padding:12px;background:var(--bg);color:var(--ink);font:14px monospace}
 header,section,article,ul{background:var(--box);border:5px groove gray;padding:12px}
 h1{margin:0 0 8px;font-size:28px}
 h2{margin:20px 0 8px;padding:4px 8px;background:var(--bar);font-size:16px}
