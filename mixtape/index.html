@@ -50,7 +50,7 @@ dialog::backdrop{background:none}dialog .r{justify-content:flex-end}@media(min-w
 <div id="view"><canvas id="map"></canvas><canvas id="over"></canvas><svg id="rule"><path id="cells"/><line id="rline"/><text id="rtext"></text></svg><div id="tip" hidden></div><div id="cross"><i></i><i></i><b></b><b></b></div><button id="singles" title="tracks you have named">singles bin</button><div id="tools"><button id="scale">scale</button><button id="measure" aria-pressed="false">ruler</button><button id="highlight" aria-pressed="true" title="outline and size of the region under the pointer">highlight</button></div></div>
 <aside>
 <section class="rack"><h2>memory (whole world) <span style="float:right">build: all tapes</span></h2>
- <div class="r"><button id="save" hidden>save world</button><button id="open">load world</button><button id="pack" hidden title="all tapes (or the soloed one) as a loadable flat world">save datapack</button><button id="boxopen">comma list</button><button id="home">recenter map</button><span id="msg"></span></div>
+ <div class="r"><button id="save" hidden>save world</button><button id="open">load world</button><button id="fresh">new world</button><button id="pack" hidden title="all tapes (or the soloed one) as a loadable flat world">save datapack</button><button id="boxopen">comma list</button><button id="home">recenter map</button><span id="msg"></span></div>
  <input type="file" id="file" accept=".csv,.txt,text/plain" hidden>
 </section>
 <div class="top">
@@ -107,10 +107,10 @@ textarea{height:300px;font-size:11px}label button{margin:0}
  <label><span>blocks wide</span><select id="width"><option>128</option><option>192</option><option>256</option><option selected>512</option><option>1024</option><option>2048</option></select></label>
  <label><span>resolution</span><select id="detail"><option value="16">SUPER ROUGH</option><option value="32">very rough</option><option value="64">rough</option><option value="128" selected>normal</option><option value="192">fine</option><option value="384">very fine (heavy)</option></select></label>
  <div class="help">This does <i>not</i> change the scale of the terrain, just the viewport window.</div></dialog>
-<dialog id="adj"><h2>adjust every spline on this tape</h2>
- <label><span>offset</span><input type="number" id="adjoff" step="0.05" value="0"></label><div class="help" id="adjblocks"></div>
- <label><span>stretch</span><input type="number" id="adjstr" step="0.05" min="0.05" value="1"></label>
- <div class="help">stretch pivots on sea level. tracks are shared, so these also move on any other tape that has them.</div><button id="adjok">apply</button><button id="adjno">close</button></dialog>
+<style>#adj{margin:auto auto 8px}#adj::backdrop{background:none}#adjoff,#adjstr{cursor:ns-resize;touch-action:none}</style><dialog id="adj"><h2>adjust this track</h2>
+ <label><span>offset</span><input type="number" id="adjoff" step="0.05" value="0" title="drag up or down to scrub (shift = fine)"></label><div class="help" id="adjblocks"></div>
+ <label><span>stretch</span><input type="number" id="adjstr" step="0.05" min="0.05" value="1" title="drag up or down to scrub (shift = fine)"></label>
+ <div class="help">stretch pivots on sea level. only the open track moves (on every tape that uses its name).</div><button id="adjok">apply</button><button id="adjno">cancel</button></dialog>
 <dialog id="fnbox"><h2>inject this instead of noise B</h2><textarea id="fn" spellcheck="false" placeholder="paste one density function (JSON)"></textarea><div class="help">vanilla noises are real, with their scales and shifts. other noises and references to other files get a stand-in you pick under "what feeds it", or swap them for numbers.</div><div id="fnerr" class="help"></div><button id="fnok">use it</button><button id="fncancel">cancel</button></dialog>
 <dialog id="pastebox"><h2 id="pastehead">paste a spline</h2><textarea id="json" spellcheck="false" placeholder="paste one spline (JSON)"></textarea><div id="pasteerr" class="err"></div><button id="pasteok">use it</button><button id="pastecancel">cancel</button></dialog>
 </aside>
@@ -361,13 +361,20 @@ let sea=true;const seaShow=()=>{$('sealine').className=sea?'on':'';$('sealine').
 $('sealine').onclick=()=>{sea=!sea;seaShow();curve();draw()};
 let lock=false,members=[];const lockShow=()=>{$('lock').className=lock?'on':'';$('lock').ariaPressed=lock};
 $('lock').onclick=()=>{lock=!lock;lockShow()};
-/* offset and stretch (about sea level) for the tape the editor was opened from */
+/* offset and stretch (about sea level) for the open track only */
 const adjSay=()=>{const o=+$('adjoff').value||0;$('adjblocks').textContent=`${Math.round(o*1280)/10} blocks ${o<0?'down':'up'}`};
-$('adjoff').oninput=adjSay;$('adjust').onclick=()=>{$('adjoff').value=0;$('adjstr').value=1;adjSay();$('adj').showModal()};$('adjno').onclick=()=>$('adj').close();
+var before=null;  /* the track as it was when the box opened */
+const adjShow=(off,str)=>{root=slots[cur]=structuredClone(before);if(str>0&&(off||str!==1))adjust(off,str);shape='';curve();run()};
+const adjLive=()=>{adjSay();if(before)adjShow(+$('adjoff').value||0,+$('adjstr').value)};
+$('adjoff').oninput=$('adjstr').oninput=adjLive;
+$('adjust').onclick=()=>{$('adjoff').value=0;$('adjstr').value=1;adjSay();before=structuredClone(root);$('adj').showModal();document.activeElement.blur()};
+const adjUndo=()=>{if(before){adjShow(0,1);before=null}};
+$('adjno').onclick=()=>{adjUndo();$('adj').close()};
+$('adj').oncancel=$('adj').onclose=adjUndo;  /* cancel or esc: put it back */
 function adjust(off,str){
  const value=v=>typeof v==='number'?snap(-.7+(v+.7)*str+off):(points(v.spline||v),v),points=o=>o.points.forEach(p=>{p.value=value(p.value);if(p.derivative)p.derivative=snap(p.derivative*str);if(p.nudge)p.nudge=snap(p.nudge*str)});
- for(const i of members)points(slots[i].spline||slots[i]);shape='';changed()}
-$('adjok').onclick=()=>{const off=+$('adjoff').value||0,str=+$('adjstr').value;if(str>0)adjust(off,str);$('adj').close()};
+ points(root.spline||root)}
+$('adjok').onclick=()=>{adjLive();before=null;shape='';changed();$('adj').close()};
 $('home').onclick=()=>{view={...HOME};curve()};
 $('fit').onclick=()=>{if(!isSpline(root))return;const P=points(),xs=P.map(p=>p.location),ys=P.map(p=>at0(p.value)),mid=a=>(Math.min(...a)+Math.max(...a))/2,len=a=>Math.max(...a)-Math.min(...a),{w,h}=size();
  view={x:mid(xs),y:mid(ys),span:Math.max(.2,len(xs)*1.2,len(ys)*1.2*w/h)};curve()};
@@ -465,7 +472,7 @@ for(const b of document.querySelectorAll('.scrub button[data-for]')){let t;const
  b.onpointerdown=e=>{if(e.button!==0)return;stop();step();again(400)};b.onpointerup=b.onpointerleave=b.onpointercancel=stop;b.onclick=e=>{if(!e.detail)step()}}
 /* value and derivative scrub up and down: up is more */
 const setNum=(el,v)=>{if(el.disabled)return;el.value=Math.round(v*100)/100+0;el.oninput()};
-for(const id of['pval','pder']){const el=$(id);let g=null;
+for(const id of['pval','pder','adjoff','adjstr']){const el=$(id);let g=null;
  el.onpointerdown=e=>{if(e.button!==0||el.disabled||document.activeElement===el)return;e.preventDefault();document.activeElement.blur?.();el.setPointerCapture(e.pointerId);g={y:e.clientY,last:e.clientY,v:+el.value||0,moved:false}};
  el.onpointermove=e=>{if(!g)return;if(!g.moved&&Math.abs(e.clientY-g.y)<4)return;g.moved=true;g.v+=(g.last-e.clientY)*(e.shiftKey?.01/4:+el.step/4);g.last=e.clientY;setNum(el,g.v)};
  el.onpointerup=()=>{if(g&&!g.moved){el.focus();el.select()}g=null};el.onpointercancel=()=>g=null}
@@ -492,7 +499,8 @@ $('detail').onchange=()=>run();
 let quiet=true,sent='',tracks=[];
 const flatAt=y=>Math.round(((y-63)/128-.7)*100)/100+0;  /* the editor's ruler: -0.7 = y63, 128 blocks per 1.0 */
 /* send every shaped track home. a track nobody has touched stays unsaved */
-function report(){if(quiet)return;const splines={};
+function report(){if(quiet||before)return;  /* a preview is never saved */
+ const splines={};
  slots.forEach((o,i)=>{const y=flatAt(tracks[i].y),P=(o.spline||o).points;
   if(o.b||P.some(p=>p.value!==y||p.derivative||p.nudge)){const{name,...t}=o;splines[name]=t}else splines[tracks[i].name]=null});
  const msg={splines,inject,setup:{wires,world:{...B},width:$('width').value,detail:$('detail').value,sea,lock}},s=JSON.stringify(msg);
@@ -845,7 +853,7 @@ function packFiles(){
  df('tables_blend',nt>1?{type:'minecraft:interval_select',input:tape,thresholds:tapes.slice(1).map((_,t)=>t+.5),functions:tapes.map((p,t)=>df('tables_blend_per_tape/tape_'+t,blend(p)))}:blend(tapes[0]));
  /* the editor's ruler: y = 63 + 128 * (value + 0.7) */
  df('terrain_output/y_gradient',{type:'minecraft:gradient',axis:'y',from_coordinate:-64,to_coordinate:320,from_value:1.6921875,to_value:-1.3078125});
- df('terrain_output/final_density',op('add',id('tables_blend'),id('terrain_output/y_gradient')));
+ df('terrain_output/final_density',{type:'minecraft:interpolated',cell_size_xz:4,cell_size_y:8,input:op('add',id('tables_blend'),id('terrain_output/y_gradient'))}); // 26.4: becomes upscale
  df('terrain_output/chunk_surface_level',{type:'minecraft:find_top_surface',cell_height:8,density:id('terrain_output/final_density'),lower_bound:-64,upper_bound:320});
 
  /* biomes: one per track name. continentalness = position on the tape, temperature = which tape */
@@ -1131,6 +1139,11 @@ $('probe').onchange=function(){S.probe=this.value;phase=0;build();changed()};
 $('rolls').append(...['map','tracks'].map(k=>el('button',{textContent:k==='tracks'?'tapes':k,onclick(){S.seed[k]=1+Math.random()*1e6|0;changed()}})));
 $('home').onclick=()=>{S.view={...START.view};changed()};
 $('open').onclick=()=>$('file').click();
+/* new world: a fresh start on new seeds. two presses, so one slip can't wipe the old one */
+let armed=0;const disarm=()=>{clearTimeout(armed);armed=0;$('fresh').textContent='new world'};
+$('fresh').onclick=()=>{if(!armed){$('fresh').textContent='wipe this one?';armed=setTimeout(disarm,3000);return}disarm();
+ S=structuredClone(START);cur=0;solo=-1;for(const k of['map','tracks'])S.seed[k]=1+Math.random()*1e6|0;
+ S.tracks.flat().forEach(stash);build();drawBin();changed();say('new world')};
 $('file').onchange=async function(){const f=this.files[0];if(f)say(fromCsv(await f.text())?'loaded '+f.name:'no names found');this.value=''};
 $('trackfile').onchange=async function(){const f=this.files[0];if(f){const p=parse(await f.text());if(p){addTrack(p.tracks[0],p.grid[0],p.names[0]);p.singles.forEach(stash);p.tracks[0].forEach(stash);drawBin();changed()}else say('no names found')}this.value=''};
 $('boxopen').onclick=()=>{$('boxmsg').textContent='';$('box').showModal()};
