@@ -95,7 +95,7 @@ textarea{height:300px;font-size:11px}label button{margin:0}
 <section class="rack"><h2>curve</h2><svg id="plot" class="well"></svg>
  <div class="point"><span id="at">no point picked</span><span class="vbox">value <span class="scrub"><button data-v="pval" data-d="-0.05">−</button><input type="number" id="pval" step="0.05" title="drag up or down to scrub (shift = fine)"><button data-v="pval" data-d="0.05">+</button></span></span><span class="vbox">derivative <span class="scrub"><button data-v="pder" data-d="-0.1">−</button><input type="number" id="pder" step="0.1" title="drag up or down to scrub (shift = fine)"><button data-v="pder" data-d="0.1">+</button></span></span></div>
  <div class="help">drag point: move · scroll on point: derivative (shift = fine) · right-click: delete · double-click: add<br>drag background: pan · scroll background: zoom</div>
- <button id="home">reset view</button><button id="fit">fit curve</button></section>
+ <button id="home">reset view</button><button id="fit">fit curve</button><button id="sealine" class="on" aria-pressed="true">sea level</button></section>
 <section class="rack"><h2 id="bhead">noise B in table A</h2>
  <label><span>inject</span><select id="inj"><option value="b">noise B</option><option>x gradient</option><option>z gradient</option><option>waffle iron</option><option>abs(noise B)</option><option>3d noise B</option><option value="custom">custom function</option></select><button id="injedit" hidden>edit</button></label>
  <div id="knobs" class="knobs"></div>
@@ -260,7 +260,7 @@ if(gl){
 in vec3 p,n;in float c;uniform float yaw,pitch,zoom,aspect,panx,pany;out vec3 N,P;out float C;
 void main(){mat3 R=mat3(1,0,0, 0,cos(pitch),sin(pitch), 0,-sin(pitch),cos(pitch))*mat3(cos(yaw),0,sin(yaw), 0,1,0, -sin(yaw),0,cos(yaw));
  vec3 q=R*p*zoom*.62;gl_Position=vec4(q.x/max(aspect,1.)+panx,q.y*min(aspect,1.)+pany,-(R*p).z*.2,1);N=normalize(n);C=c;P=p;}`],[gl.FRAGMENT_SHADER,`#version 300 es
-precision highp float;in vec3 N,P;in float C;uniform int volume;uniform float cube;out vec4 o;
+precision highp float;in vec3 N,P;in float C;uniform int volume;uniform float cube,sea;out vec4 o;
 void main(){float light=.35+.65*abs(dot(N,normalize(vec3(.4,.8,.3))));vec3 col;
  if(volume==2){col=mix(vec3(.16,.3,.55),vec3(.55,.75,.45),clamp(C+.5,0.,1.));col=mix(col,vec3(.95,.92,.82),clamp(C-.4,0.,1.));}
  else if(volume==1)col=mix(vec3(.45,.27,.15),vec3(.95,.72,.42),clamp((C-.2)*1.8,0.,1.));
@@ -268,16 +268,17 @@ void main(){float light=.35+.65*abs(dot(N,normalize(vec3(.4,.8,.3))));vec3 col;
   float w=fwidth(C),f=abs(fract(C*10.+.5)-.5)/10.;col*=1.-.45*(1.-smoothstep(w*.5,w*1.5,f));if(abs(C)<w*1.6)col=vec3(1,.7,0);}
  if(cube>0.){vec3 g=(P+vec3(1,0,1))/cube,w=max(fwidth(g),vec3(1e-4)),e=(1.-smoothstep(vec3(0),w*1.5,abs(fract(g+.5)-.5)))*step(abs(N),vec3(.5));
   col*=1.-.4*max(e.x,max(e.y,e.z))*(1.-smoothstep(.2,.45,max(w.x,max(w.y,w.z))));}
- o=vec4(col*light,1);}`]]){const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(sh));gl.attachShader(pr,sh)}
+ if(sea>-9.){float w=max(fwidth(C),1e-4);col=C<sea-.004?mix(vec3(.05,.2,.55),vec3(.15,.5,.95),clamp(1.+(C-sea)*2.5,0.,1.)):mix(mix(vec3(.42,.36,.22),vec3(.5,.7,.35),clamp((C-sea)*3.,0.,1.)),vec3(.95,.92,.82),clamp(C-.4,0.,1.));if(volume!=2){float k=abs(fract(C*10.+.5)-.5)/10.;col*=1.-.45*(1.-smoothstep(w*.5,w*1.5,k));if(abs(C)<w*1.6)col=vec3(1,.7,0);}if(cube>0.){vec3 g=(P+vec3(1,0,1))/cube,q=max(fwidth(g),vec3(1e-4)),e=(1.-smoothstep(vec3(0),q*1.5,abs(fract(g+.5)-.5)))*step(abs(N),vec3(.5));col*=1.-.4*max(e.x,max(e.y,e.z))*(1.-smoothstep(.2,.45,max(q.x,max(q.y,q.z))));}if(abs(C-sea)<w*1.8&&fwidth(C)>1e-5)col=vec3(.25,.65,1.);}
+  o=vec4(col*light,1);}`]]){const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(sh));gl.attachShader(pr,sh)}
  gl.linkProgram(pr);gl.useProgram(pr);
  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
  [['p',3,0],['n',3,12],['c',1,24]].forEach(([a,size,off])=>{const l=gl.getAttribLocation(pr,a);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,size,gl.FLOAT,false,28,off)});
- for(const k of['yaw','pitch','zoom','aspect','panx','pany','volume','cube'])U[k]=gl.getUniformLocation(pr,k);gl.enable(gl.DEPTH_TEST);
+ for(const k of['yaw','pitch','zoom','aspect','panx','pany','volume','cube','sea'])U[k]=gl.getUniformLocation(pr,k);gl.enable(gl.DEPTH_TEST);
 }
 function upload(data){if(!gl)return;gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);count=data.length/7;draw()}
 function draw(){if(!gl)return;const r=Math.min(devicePixelRatio||1,2),w=cv.clientWidth,h=cv.clientHeight;if(cv.width!==(w*r|0)||cv.height!==(h*r|0)){cv.width=w*r;cv.height=h*r}
  gl.viewport(0,0,cv.width,cv.height);gl.clearColor(.055,.05,.047,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
- gl.uniform1f(U.yaw,yaw);gl.uniform1f(U.pitch,pitch);gl.uniform1f(U.zoom,zoom);gl.uniform1f(U.aspect,w/h);gl.uniform1f(U.panx,panx);gl.uniform1f(U.pany,pany);gl.uniform1i(U.volume,look);gl.uniform1f(U.cube,cube);gl.drawArrays(gl.TRIANGLES,0,count)}
+ gl.uniform1f(U.yaw,yaw);gl.uniform1f(U.pitch,pitch);gl.uniform1f(U.zoom,zoom);gl.uniform1f(U.aspect,w/h);gl.uniform1f(U.panx,panx);gl.uniform1f(U.pany,pany);gl.uniform1i(U.volume,look);gl.uniform1f(U.cube,cube);gl.uniform1f(U.sea,sea?look===1?63/256:-.7:-99);gl.drawArrays(gl.TRIANGLES,0,count)}
 const pts=new Map();
 let moving=false;const shift=(dx,dy)=>{panx+=dx*2/cv.clientWidth;pany-=dy*2/cv.clientHeight};
 cv.oncontextmenu=e=>e.preventDefault();cv.ondblclick=()=>{panx=pany=0;draw()};
@@ -314,6 +315,7 @@ function curve(){
  for(const m of[0,-1,1,-10,10]){const col=m?Math.abs(m)===1?'#6fbf8f':'#c77ad6':'#777',dash=m?'6 3':'none',t=(x,y,anchor='start')=>`<text x="${x}" y="${y}" fill="${col}" text-anchor="${anchor}" font-weight="bold">${m}</text>`;
   if(m>x0&&m<x1)out+=`<path d="M${X(m)} 0V${h}" stroke="${col}" stroke-dasharray="${dash}"/>`+(m?t(X(m)+3,h-5):'');
   if(m>y0&&m<y1)out+=`<path d="M0 ${Y(m)}H${w}" stroke="${col}" stroke-dasharray="${dash}"/>`+(m?t(4,Y(m)-3):'')}
+ if(sea&&-.7>y0&&-.7<y1)out+=`<path d="M0 ${Y(-.7)}H${w}" stroke="#3d9bff" stroke-width="2"/><text x="${w-4}" y="${Y(-.7)-4}" text-anchor="end" fill="#3d9bff">sea · y63</text>`;
  const vals=P.map(p=>[at0(p.value)]),line=(Q,V)=>{let d='';for(let i=0;i<=w;i+=2)d+=`${i?'L':'M'}${i} ${Y(hermite(Q,x0+i/k,V,0)).toFixed(1)}`;return d};
  for(const o of slots)if(o!==root&&isSpline(o)){const Q=(o.spline||o).points;out+=`<path d="${line(Q,Q.map(p=>[at0(p.value)]))}" stroke="#6f8fb8" stroke-dasharray="4 3" fill="none"/>`}
  if(route(root).after||P.some(p=>p.nudge))for(const g of[-1,1])out+=`<path d="${line(P,P.map((p,i)=>[vals[i][0]+g*(route(root).after+(p.nudge||0))]))}" stroke="#ffb300" opacity=".45" stroke-dasharray="2 4" fill="none"/>`;
@@ -351,6 +353,8 @@ svg.addEventListener('wheel',e=>{if(!isSpline(root))return;e.preventDefault();co
  sel=+i;turned+=Math.abs(d)>=50?Math.sign(d):d/50;const n=Math.trunc(turned);if(!n)return curve();turned-=n;
  const p=points()[sel];p.derivative=snap((p.derivative||0)-n*(e.shiftKey?.01:.1));share(p);changed()},{passive:false});
 for(const[id,key]of[['pval','value'],['pder','derivative']])$(id).oninput=function(){const p=isSpline(root)&&points()[sel],v=parseFloat(this.value);if(p&&Number.isFinite(v)){p[key]=v;if(key==='derivative')share(p);changed()}};
+let sea=true;const seaShow=()=>{$('sealine').className=sea?'on':'';$('sealine').ariaPressed=sea};
+$('sealine').onclick=()=>{sea=!sea;seaShow();curve();draw()};
 $('home').onclick=()=>{view={...HOME};curve()};
 $('fit').onclick=()=>{if(!isSpline(root))return;const P=points(),xs=P.map(p=>p.location),ys=P.map(p=>at0(p.value)),mid=a=>(Math.min(...a)+Math.max(...a))/2,len=a=>Math.max(...a)-Math.min(...a),{w,h}=size();
  view={x:mid(xs),y:mid(ys),span:Math.max(.2,len(xs)*1.2,len(ys)*1.2*w/h)};curve()};
@@ -478,11 +482,11 @@ const flatAt=y=>Math.round(((y-63)/128-.7)*100)/100+0;  /* the editor's ruler: -
 function report(){if(quiet)return;const splines={};
  slots.forEach((o,i)=>{const y=flatAt(tracks[i].y),P=(o.spline||o).points;
   if(o.b||P.some(p=>p.value!==y||p.derivative||p.nudge)){const{name,...t}=o;splines[name]=t}else splines[tracks[i].name]=null});
- const msg={splines,setup:{inject,wires,world:{...B},width:$('width').value,detail:$('detail').value}},s=JSON.stringify(msg);
+ const msg={splines,setup:{inject,wires,world:{...B},width:$('width').value,detail:$('detail').value,sea}},s=JSON.stringify(msg);
  if(s!==sent){sent=s;parent.postMessage({sw:'state',...msg},'*')}}
 for(const t of['change','input','click','pointerup','keyup','wheel'])document.addEventListener(t,()=>setTimeout(report),{passive:true});
 addEventListener('message',e=>{const d=e.data;if(e.source!==parent||d?.sw!=='open')return;tracks=d.tracks;const u=d.setup;
- if(u){if(u.world)B={...B,...u.world};wires=u.wires||{};setInject(u.inject||{on:false,fn:null});for(const k of['width','detail'])if(u[k])$(k).value=u[k]}
+ if(u){if(u.world)B={...B,...u.world};wires=u.wires||{};setInject(u.inject||{on:false,fn:null});for(const k of['width','detail'])if(u[k])$(k).value=u[k];sea=u.sea!==false;seaShow()}
  const spots=[...new Set(Object.values(d.splines).flatMap(o=>(o.spline||o).points.map(p=>p.location)))].sort((a,b)=>a-b);
  if(!spots.length)spots.push(-1,-.5,0,.5,1);
  slots=tracks.map(t=>{const o=d.splines[t.name]?structuredClone(d.splines[t.name]):{type:'minecraft:spline',spline:{coordinate:'input',points:spots.map(location=>({location,value:flatAt(t.y),derivative:0}))}};o.name=t.name;return o});
