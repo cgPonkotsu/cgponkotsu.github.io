@@ -26,19 +26,19 @@ aside{flex:1 1 470px;max-width:540px;min-width:0;padding:6px}
 input[type=text],textarea{color:var(--fg);background:var(--plate)}
 .join{flex:none;align-self:center;width:15px;padding:6px 0}
 .y{gap:3px;margin:0;justify-content:center;color:var(--dim)}.y input{flex:none;width:36px;padding:1px;text-align:center;color:inherit;background:#0003;-moz-appearance:textfield}.y input::-webkit-inner-spin-button{display:none}
-#fadebox{margin:2px 0 4px}#fadebox .r{justify-content:space-between}#curve{background:none;max-width:420px;height:172px;cursor:crosshair;margin:4px 0}#fadenote{margin:0}
+dialog h2{cursor:move;touch-action:none;user-select:none}#sw h2{cursor:auto}#fadebox{position:fixed;left:12px;bottom:12px;top:auto;margin:0;width:min(464px,96vw);z-index:4}#fadebox .r{justify-content:space-between}#curve{background:none;max-width:420px;height:172px;cursor:crosshair;margin:4px 0}#fadenote{margin:0}
 /* cards: .ch is a track on the tape, .tc is a tape in the playlist, .single is in the bin */
 .ch{width:58px}.tc{width:66px}.tc.on{background:#514e47}.card input[type=text]{width:48px;padding:1px 2px;text-align:center}.tc input[type=text]{width:52px}.tc input::placeholder{color:var(--fg)}
 .card .r{gap:1px;flex-wrap:nowrap}.ch .r button{width:17px;padding:0}.tc .r button{width:18px;padding:0}.tc .r.io button{width:30px;font-size:10px}.tc .r button.solo{width:auto;min-width:44px}.tc span{color:var(--dim);font-size:10px}
 .tc button.art{width:58px;padding:1px 0;font-size:10px}.tc.add{justify-content:center;gap:8px;position:sticky;right:0}.tc.add button{width:54px}.tc.add button:first-child{font-size:18px}
 .chip{width:44px;height:16px;padding:0}.plus{flex:none;width:34px;font-size:18px;position:sticky;right:0}
-.single{padding:3px 2px;cursor:grab;user-select:none;touch-action:pan-y;min-width:0}.single i{width:40px;height:16px;border:var(--edge);border-radius:2px}.single span{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:10px}.single button{padding:0 6px;margin:0}
+.single{position:relative}.single b{position:absolute;left:3px;top:1px;color:var(--lit);font-size:13px;pointer-events:none}.single.bare{border-style:dashed;border-color:var(--dim)}.single{padding:3px 2px;cursor:grab;user-select:none;touch-action:pan-y;min-width:0}.single i{width:40px;height:16px;border:var(--edge);border-radius:2px}.single span{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:10px}.single button{padding:0 6px;margin:0}
 .ghost{position:fixed;z-index:9;pointer-events:none;background:var(--metal);border:3px solid;border-radius:3px;padding:3px 8px}.slot{flex:none;width:4px;border-radius:2px;background:var(--lit);box-shadow:0 0 8px var(--lit)}
 /* boxes */
 dialog::backdrop{background:none}dialog .r{justify-content:flex-end}@media(min-width:781px){dialog{margin-right:12px}}
 #box{width:min(560px,94vw)}#box textarea{height:50vh;margin-bottom:6px}
 #singles{position:absolute;left:8px;top:8px;background:var(--metal)}#bin{position:fixed;left:12px;top:44px;margin:0;width:272px;padding:6px;z-index:3}
-#crate{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;max-height:236px;overflow-y:auto;color:var(--dim)}#crate:not(:has(.single)){display:block}
+button:disabled{opacity:.4;cursor:default}#crate{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;max-height:236px;overflow-y:auto;color:var(--dim)}#crate:not(:has(.single)){display:block}
 #brush{position:fixed;left:12px;top:12px;margin:0;width:312px;padding:8px 12px;z-index:4}#cell{aspect-ratio:1;cursor:crosshair}#brush .r{justify-content:space-between;margin-top:6px}#brush label{margin:4px 0 0}#brush label span{width:34px}#brushnote{margin:4px 0 0}
 #paint{width:260px;padding:12px}#paint form{display:flex;flex-direction:column;gap:8px}#paint label{margin:0}#pnow{height:28px;border:var(--edge);border-radius:3px}
 #paint input[type=range]{height:14px;border:var(--edge);border-radius:3px}#paint input::-webkit-slider-thumb{width:9px;height:22px;border:2px solid #000;background:#eee}#paint input::-moz-range-thumb{width:7px;height:20px;border:2px solid #000;background:#eee}
@@ -60,9 +60,9 @@ dialog::backdrop{background:none}dialog .r{justify-content:flex-end}@media(min-w
 <section class="rack"><h2>playlist</h2>
  <div id="tabs" class="strip"></div>
  <details open><summary id="tapehead"></summary><div id="tape" class="strip"></div></details>
- <div id="fadebox" hidden><div class="r"><h2 id="fadename"></h2><span><button id="fadeauto" title="biome edge back to where the fade is half way">auto edge</button> <button id="fadereset">reset</button> <button id="fadex" title="close">×</button></span></div>
+ <dialog id="fadebox"><div class="r"><h2 id="fadename"></h2><span><button id="fadeauto" title="biome edge back to where the fade is half way">auto edge</button> <button id="fadereset">reset</button> <button id="fadex" title="close">×</button></span></div>
   <canvas id="curve" class="well" width="420" height="172"></canvas>
-  <div id="fadenote" class="help">drag the end dots for width. tap the line to add a point; drag a point off the box to delete it. bottom strip: drag to move where the biome switches.</div></div>
+  <div id="fadenote" class="help">drag the end dots for width. tap the line to add a point; drag a point off the box to delete it. bottom strip: drag to move where the biome switches.</div></dialog>
  <input type="file" id="trackfile" accept=".csv,.txt,text/plain" hidden>
 </section>
 <section class="rack lfo"><h2>LFO</h2><div class="knobs" id="lfoknobs"></div><label>probe <select id="probe"></select></label></section>
@@ -86,28 +86,26 @@ textarea{height:300px;font-size:11px}label button{margin:0}
 #feeds,#settings{position:fixed;top:12px;margin:0;z-index:5;max-width:95vw}#feeds{left:12px}#settings{left:auto;right:12px}#closefeeds,#closesettings{float:right}#settings h2{margin-bottom:12px}#settings label span{width:84px}
 #wires{clear:both;padding-top:4px}#feeds label input[type=number]{width:76px;flex:none}
 @media(max-width:800px){body{height:auto}#view{height:55vh;flex-basis:100%}aside{flex-basis:100%;height:auto}}
-</style></head><body>
+</style><style>dialog h2{cursor:move;touch-action:none;user-select:none}</style></head><body>
 <div id="view"><canvas id="gl"></canvas><div id="world">
  <span class="scrub">x<button data-for="cx" data-d="-64">−</button><input type="number" id="cx" step="64" title="drag left or right to scrub (shift = fine)"><button data-for="cx" data-d="64">+</button></span><span class="scrub">z<button data-for="cz" data-d="-64">−</button><input type="number" id="cz" step="64" title="drag left or right to scrub (shift = fine)"><button data-for="cz" data-d="64">+</button></span>
- <label>seed<input type="text" id="seed" spellcheck="false"></label><button id="roll" title="new random seed">reroll seed</button><button id="rollb">reroll B</button><button id="look" title="switch between the smooth surface and cubes">view: smooth</button></div><div id="note"></div></div>
+ <label>seed<input type="text" id="seed" spellcheck="false"></label><button id="roll" title="new random seed">reroll seed</button><button id="rollb">reroll B</button><button id="look" title="switch between the smooth surface and cubes">view: smooth</button>
+ <label title="size of this window, not of the terrain">blocks wide<select id="width"><option>128</option><option>192</option><option>256</option><option selected>512</option><option>1024</option><option>2048</option></select></label><label>resolution<select id="detail"><option value="16">SUPER ROUGH</option><option value="32">very rough</option><option value="64">rough</option><option value="128" selected>normal</option><option value="192">fine</option><option value="384">very fine (heavy)</option></select></label></div><div id="note"></div></div>
 <aside>
-<section class="rack thin"><button id="loadt">upload</button><button id="pastet">paste</button><button id="copyt">copy</button><button id="opensettings">settings</button><input type="file" id="tfile" accept=".json,.txt" hidden><div id="said" class="help"></div><div id="err"></div></section>
-<section class="rack"><h2>curve</h2><svg id="plot" class="well"></svg>
+<section class="rack thin"><button id="loadt">upload</button><button id="pastet">paste</button><button id="copyt">copy</button><button id="openfeeds">noise scales</button><input type="file" id="tfile" accept=".json,.txt" hidden><div id="said" class="help"></div><div id="err"></div></section>
+<section class="rack"><h2>curve</h2><label id="previewrow" title="only changes what you see here. in the world, tracks always read noise A">preview source<select id="preview"></select></label><svg id="plot" class="well"></svg>
  <div class="point"><span id="at">no point picked</span><span class="vbox">value <span class="scrub"><button data-v="pval" data-d="-0.05">−</button><input type="number" id="pval" step="0.05" title="drag up or down to scrub (shift = fine)"><button data-v="pval" data-d="0.05">+</button></span></span><span class="vbox">derivative <span class="scrub"><button data-v="pder" data-d="-0.1">−</button><input type="number" id="pder" step="0.1" title="drag up or down to scrub (shift = fine)"><button data-v="pder" data-d="0.1">+</button></span></span></div>
  <div class="help">drag point: move · scroll on point: derivative (shift = fine) · right-click: delete · double-click: add<br>drag background: pan · scroll background: zoom</div>
- <button id="home">reset view</button><button id="fit">fit curve</button><button id="sealine" class="on" aria-pressed="true">sea level</button><button id="lock" aria-pressed="false" title="points can not be dragged left or right">lock</button><button id="adjust">adjustment</button></section>
+ <button id="home">reset view</button><button id="fit">fit curve</button><button id="sealine" class="on" aria-pressed="true">sea level</button><button id="rulerbtn" class="on" aria-pressed="true">ruler</button><button id="lock" aria-pressed="false" title="points can not be dragged left or right">lock</button><button id="adjust">adjustment</button></section>
 <section class="rack"><h2 id="bhead">noise B in table A</h2>
- <label><span>tape injects</span><select id="inj"><option value="b">noise B</option><option>x gradient</option><option>z gradient</option><option>waffle iron</option><option>abs(noise B)</option><option>3d noise B</option><option value="custom">custom function</option></select><button id="injedit" hidden>edit</button></label>
+ <label><span>track injects</span><select id="inj"><option value="b">noise B</option><option>x gradient</option><option>z gradient</option><option>waffle iron</option><option>abs(noise B)</option><option>3d noise B</option><option value="custom">custom function</option></select><button id="injedit" hidden>edit</button></label>
  <div id="knobs" class="knobs"></div>
  <details><summary>Injection-Mapping Mod Matrix (for nerds)</summary><div id="matrix"></div></details>
  </section>
-<section class="rack"><button id="openfeeds">what feeds it…</button></section>
-<dialog id="feeds"><button id="closefeeds">close</button><h2>what feeds it</h2><div id="wires"></div><div class="point" id="scales"><span class="vbox">A scale <span class="scrub"><button data-s="sa" data-d="-0.002">−</button><input type="number" id="sa" step="0.002" min="0.001" title="bigger number = smaller features. drag up or down to scrub (shift = fine)"><button data-s="sa" data-d="0.002">+</button></span></span><span class="vbox">B scale <span class="scrub"><button data-s="sb" data-d="-0.002">−</button><input type="number" id="sb" step="0.002" min="0.001" title="bigger number = smaller features. drag up or down to scrub (shift = fine)"><button data-s="sb" data-d="0.002">+</button></span></span></div></dialog>
-<dialog id="settings"><button id="closesettings">close</button><h2>settings</h2>
- <label><span>blocks wide</span><select id="width"><option>128</option><option>192</option><option>256</option><option selected>512</option><option>1024</option><option>2048</option></select></label>
- <label><span>resolution</span><select id="detail"><option value="16">SUPER ROUGH</option><option value="32">very rough</option><option value="64">rough</option><option value="128" selected>normal</option><option value="192">fine</option><option value="384">very fine (heavy)</option></select></label>
- <div class="help">This does <i>not</i> change the scale of the terrain, just the viewport window.</div></dialog>
-<style>#adj{margin:auto auto 8px}#adj::backdrop{background:none}#adjoff,#adjstr{cursor:ns-resize;touch-action:none}</style><dialog id="adj"><h2>adjust this track</h2>
+
+<dialog id="feeds"><button id="closefeeds">close</button><h2>noise scales · whole world</h2><div class="help">these change noise A and B for every track, and go into the datapack.</div><div id="wires"></div><div class="point" id="scales"><span class="vbox">A scale <span class="scrub"><button data-s="sa" data-d="-0.002">−</button><input type="number" id="sa" step="0.002" min="0.001" title="bigger number = smaller features. drag up or down to scrub (shift = fine)"><button data-s="sa" data-d="0.002">+</button></span></span><span class="vbox">B scale <span class="scrub"><button data-s="sb" data-d="-0.002">−</button><input type="number" id="sb" step="0.002" min="0.001" title="bigger number = smaller features. drag up or down to scrub (shift = fine)"><button data-s="sb" data-d="0.002">+</button></span></span></div></dialog>
+
+<style>#previewrow{margin:0 0 4px}#previewrow select{flex:1}#adj{margin:auto auto 8px}#adj::backdrop{background:none}#adjoff,#adjstr{cursor:ns-resize;touch-action:none}</style><dialog id="adj"><h2>adjust this track</h2>
  <label><span>offset</span><input type="number" id="adjoff" step="0.05" value="0" title="drag up or down to scrub (shift = fine)"></label><div class="help" id="adjblocks"></div>
  <label><span>stretch</span><input type="number" id="adjstr" step="0.05" min="0.05" value="1" title="drag up or down to scrub (shift = fine)"></label>
  <div class="help">stretch pivots on sea level. only the open track moves (on every tape that uses its name).</div><button id="adjok">apply</button><button id="adjno">cancel</button></dialog>
@@ -147,7 +145,7 @@ NA=(x,z)=>field((x+B.x)*B.sa,lift,(z+B.z)*B.sa);NB=(x,z)=>field((x+B.x)*B.sb,B.y
 let lift=0;  /* warp y: shift_y on the noise being read as input */
 const NP=perlin(5,90);seed();
 const WORLD={seed:'seed',cx:'x',cz:'z'};
-let inject={on:false,fn:null};
+let inject={on:false,fn:null},injects={};  /* one injector per track name */
 const NOB={before:0,after:0,warp:0,warpz:0,warpy:0},route=o=>Object.assign({},NOB,o&&o.b);
 const mainInput=()=>isSpline(root)?(root.spline||root).coordinate:null;
 let root=structuredClone(START),slots=[root],cur=0,wires={},yaw=.7,pitch=.6,zoom=1,panx=0,pany=0,G;
@@ -319,7 +317,7 @@ function curve(){
  for(const m of[0,-1,1,-10,10]){const col=m?Math.abs(m)===1?'#6fbf8f':'#c77ad6':'#777',dash=m?'6 3':'none',t=(x,y,anchor='start')=>`<text x="${x}" y="${y}" fill="${col}" text-anchor="${anchor}" font-weight="bold">${m}</text>`;
   if(m>x0&&m<x1)out+=`<path d="M${X(m)} 0V${h}" stroke="${col}" stroke-dasharray="${dash}"/>`+(m?t(X(m)+3,h-5):'');
   if(m>y0&&m<y1)out+=`<path d="M0 ${Y(m)}H${w}" stroke="${col}" stroke-dasharray="${dash}"/>`+(m?t(4,Y(m)-3):'')}
- if(sea&&-.7>y0&&-.7<y1)out+=`<path d="M0 ${Y(-.7)}H${w}" stroke="#3d9bff" stroke-width="2"/><text x="${w-4}" y="${Y(-.7)-4}" text-anchor="end" fill="#3d9bff">sea · y63</text>`;
+ if(sea&&-.7>y0&&-.7<y1)out+=`<path d="M0 ${Y(-.7)}H${w}" stroke="#3d9bff" stroke-width="2"/><text x="${w-(ruler?46:4)}" y="${Y(-.7)-4}" text-anchor="end" fill="#3d9bff">sea · y63</text>`;
  const vals=P.map(p=>[at0(p.value)]),line=(Q,V)=>{let d='';for(let i=0;i<=w;i+=2)d+=`${i?'L':'M'}${i} ${Y(hermite(Q,x0+i/k,V,0)).toFixed(1)}`;return d};
  for(const o of slots)if(o!==root&&isSpline(o)){const Q=(o.spline||o).points;out+=`<path d="${line(Q,Q.map(p=>[at0(p.value)]))}" stroke="#6f8fb8" stroke-dasharray="4 3" fill="none"/>`}
  if(route(root).after||P.some(p=>p.nudge))for(const g of[-1,1])out+=`<path d="${line(P,P.map((p,i)=>[vals[i][0]+g*(route(root).after+(p.nudge||0))]))}" stroke="#ffb300" opacity=".45" stroke-dasharray="2 4" fill="none"/>`;
@@ -327,6 +325,13 @@ function curve(){
  if(sel>=0){const d=P[sel].derivative||0,len=34/Math.hypot(1,d),cx=X(P[sel].location),cy=Y(vals[sel][0]);
   out+=`<path d="M${cx-len} ${cy+d*len}L${cx+len} ${cy-d*len}" stroke="#fff" stroke-width="2"/>`}
  out+=P.map((p,i)=>`<circle cx="${X(p.location)}" cy="${Y(vals[i][0])}" r="${i===sel?8:6}" data-i="${i}" fill="${i===sel?'#ffb300':typeof p.value==='number'?'#e8e3d6':'#111'}" stroke="#e8e3d6" stroke-width="2" style="cursor:grab"/>`).join('');
+ if(ruler){ /* block heights down the right side: value v sits at y = 63 + 128 (v + .7) */
+  const V=y=>(y-63)/128-.7,at=y=>Y(V(y)),gap=16*2**Math.max(0,Math.ceil(Math.log2(20/(16*k/128))));
+  out+=`<g pointer-events="none" font-size="10"><rect x="${w-42}" y="0" width="42" height="${h}" fill="#000" opacity=".7"/>`;
+  for(let y=Math.ceil((63+128*(y0+.7))/gap)*gap;V(y)<y1;y+=gap)if(y>-64&&y<320)out+=`<path d="M${w-42} ${at(y)}h6" stroke="#a9a397"/><text x="${w-4}" y="${at(y)+3}" text-anchor="end" fill="#a9a397">${y}</text>`;
+  for(const[v,name,col]of[[V(320),'build top y320','#ff7a5c'],[0,'0 = y153','#e8e4da'],[V(-64),'world floor y-64','#ff7a5c']])
+   if(v>y0&&v<y1)out+=`<path d="M${w-54} ${Y(v)}H${w}" stroke="${col}" stroke-width="2"/><text x="${w-58}" y="${Y(v)+3}" text-anchor="end" fill="${col}" font-weight="bold" stroke="#000" stroke-width="3" paint-order="stroke">${name}</text>`;
+  out+='</g>'}
  svg.innerHTML=out;readout();
 }
 const spot=e=>{const b=svg.getBoundingClientRect(),{w,h,k}=size();return[view.x+(e.clientX-b.left-w/2)/k,view.y-(e.clientY-b.top-h/2)/k]};
@@ -357,6 +362,8 @@ svg.addEventListener('wheel',e=>{if(!isSpline(root))return;e.preventDefault();co
  sel=+i;turned+=Math.abs(d)>=50?Math.sign(d):d/50;const n=Math.trunc(turned);if(!n)return curve();turned-=n;
  const p=points()[sel];p.derivative=snap((p.derivative||0)-n*(e.shiftKey?.01:.1));share(p);changed()},{passive:false});
 for(const[id,key]of[['pval','value'],['pder','derivative']])$(id).oninput=function(){const p=isSpline(root)&&points()[sel],v=parseFloat(this.value);if(p&&Number.isFinite(v)){p[key]=v;if(key==='derivative')share(p);changed()}};
+let ruler=true;const rulerShow=()=>{$('rulerbtn').className=ruler?'on':'';$('rulerbtn').ariaPressed=ruler};
+$('rulerbtn').onclick=()=>{ruler=!ruler;rulerShow();curve()};
 let sea=true;const seaShow=()=>{$('sealine').className=sea?'on':'';$('sealine').ariaPressed=sea};
 $('sealine').onclick=()=>{sea=!sea;seaShow();curve();draw()};
 let lock=false,members=[];const lockShow=()=>{$('lock').className=lock?'on':'';$('lock').ariaPressed=lock};
@@ -439,7 +446,6 @@ $('inj').onchange=function(){const v=this.value,fn=inject.fn;if(v==='b'){setInje
 $('injedit').onclick=ask;
 $('fnok').onclick=()=>{const old=inject;try{const fn=JSON.parse($('fn').value);setInject({on:true,fn});wiring();bsay();build();$('fnbox').close()}catch(e){setInject(old);wiring();bsay();run();$('fnerr').textContent='could not use that: '+e.message}};
 $('fncancel').onclick=()=>$('fnbox').close();$('fnbox').onclose=()=>setInject(inject);
-$('opensettings').onclick=()=>$('settings').open?$('settings').close():$('settings').show();$('closesettings').onclick=()=>$('settings').close();
 $('openfeeds').onclick=()=>$('feeds').open?$('feeds').close():$('feeds').show();$('closefeeds').onclick=()=>$('feeds').close();
 setInject(inject);
 
@@ -447,7 +453,10 @@ setInject(inject);
 function wiring(){
  const list=[];slots.forEach(o=>names(o,list));if(injected()!==null)names(injected(),list);
  list.forEach((n,i)=>{if(!wires[n])wires[n]=/a_linear$/.test(n)?'A evened (a_linear)':/(^|[/_])b($|_)/.test(short(n))?'noise B':n.startsWith('noise ')||list.length===1||/(^|[/_])a($|_)/.test(short(n))?'noise A':['x','z','noise A','noise B'][i%4]});
- $('wires').replaceChildren(...list.map(n=>{const l=document.createElement('label'),s=document.createElement('select'),t=document.createElement('span');t.textContent=t.title=short(n);
+ const main=mainInput(),pick=$('preview');
+ if(!pick.options.length){Object.keys(SOURCES).forEach(k=>pick.add(new Option(k,k)));pick.onchange=()=>{wires[mainInput()]=pick.value;run()}}
+ $('previewrow').hidden=typeof main!=='string';if(typeof main==='string')pick.value=wires[main];
+ $('wires').replaceChildren(...list.filter(n=>n!==main).map(n=>{const l=document.createElement('label'),s=document.createElement('select'),t=document.createElement('span');t.textContent=t.title=short(n);
   Object.keys(SOURCES).forEach(k=>s.add(new Option(k,k)));s.value=wires[n];s.onchange=()=>{wires[n]=s.value;run()};l.append(t,s);return l}));
 }
 let queued=false;
@@ -455,7 +464,7 @@ function run(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=fa
 function changed(){keep();curve();run()}
 const keep=()=>{slots[cur]=root;report()};
 const text=()=>{const{b,name,...t}=root;return dump(t)};  /* routing stays out of the pasteable text */
-function show(i){cur=i;root=slots[i];bsay();wiring();curve();run()}
+function show(i){cur=i;root=slots[i];setInject(injects[root.name]||{on:false,fn:null});bsay();wiring();curve();run()}
 function pasteSpline(text){let o=JSON.parse(text);o=o?.table||o;
  if(!isSpline(o)||!Array.isArray((o.spline||o).points)||!(o.spline||o).points.length)throw Error('that is not a spline');
  if(slots.length>1)return loadTable(o);
@@ -503,16 +512,24 @@ function report(){if(quiet||before)return;  /* a preview is never saved */
  const splines={};
  slots.forEach((o,i)=>{const y=flatAt(tracks[i].y),P=(o.spline||o).points;
   if(o.b||P.some(p=>p.value!==y||p.derivative||p.nudge)){const{name,...t}=o;splines[name]=t}else splines[tracks[i].name]=null});
- const msg={splines,inject,setup:{wires,world:{...B},width:$('width').value,detail:$('detail').value,sea,lock}},s=JSON.stringify(msg);
+ if(slots[cur].name)injects[slots[cur].name]=inject;
+ const msg={splines,injects,setup:{wires,world:{...B},width:$('width').value,detail:$('detail').value,sea,ruler,lock}},s=JSON.stringify(msg);
  if(s!==sent){sent=s;parent.postMessage({sw:'state',...msg},'*')}}
 for(const t of['change','input','click','pointerup','keyup','wheel'])document.addEventListener(t,()=>setTimeout(report),{passive:true});
 addEventListener('message',e=>{const d=e.data;if(e.source!==parent||d?.sw!=='open')return;tracks=d.tracks;const u=d.setup;
- if(u){if(u.world)B={...B,...u.world};wires=u.wires||{};for(const k of['width','detail'])if(u[k])$(k).value=u[k];sea=u.sea!==false;seaShow();lock=!!u.lock;lockShow()}
- members=d.members;setInject(d.inject||{on:false,fn:null});
+ if(u){if(u.world)B={...B,...u.world};wires=u.wires||{};for(const k of['width','detail'])if(u[k])$(k).value=u[k];sea=u.sea!==false;seaShow();ruler=u.ruler!==false;rulerShow();lock=!!u.lock;lockShow()}
+ injects=d.injects||{};
  const spots=[...new Set(Object.values(d.splines).flatMap(o=>(o.spline||o).points.map(p=>p.location)))].sort((a,b)=>a-b);
  if(!spots.length)spots.push(-1,-.5,0,.5,1);
  slots=tracks.map(t=>{const o=d.splines[t.name]?structuredClone(d.splines[t.name]):{type:'minecraft:spline',spline:{coordinate:'input',points:spots.map(location=>({location,value:flatAt(t.y),derivative:0}))}};o.name=t.name;return o});
  seed();world();align();shape='';sel=-1;show(d.current);quiet=false});
+/* every floating box moves by its title, like the singles bin */
+addEventListener('pointerdown',e=>{const h=e.target.closest?.('dialog h2'),d=h?.closest('dialog');if(!d||e.button||['sw','bin','brush'].includes(d.id))return;
+ e.preventDefault();const r=d.getBoundingClientRect(),dx=e.clientX-r.left,dy=e.clientY-r.top;
+ Object.assign(d.style,{position:'fixed',margin:0,right:'auto',bottom:'auto',width:r.width+'px',left:r.left+'px',top:r.top+'px'});
+ const move=v=>{d.style.left=Math.min(innerWidth-r.width,Math.max(0,v.clientX-dx))+'px';d.style.top=Math.min(Math.max(0,innerHeight-r.height),Math.max(0,v.clientY-dy))+'px'},
+  up=()=>{removeEventListener('pointermove',move);removeEventListener('pointerup',up);removeEventListener('pointercancel',up)};
+ addEventListener('pointermove',move);addEventListener('pointerup',up);addEventListener('pointercancel',up)});
 parent.postMessage({sw:'ready'},'*');
 if(!gl)$('err').textContent='this browser has no WebGL2, so the 3D view cannot draw';
 <\/script></body></html>
@@ -629,7 +646,7 @@ const meters={};let phase=0,last=0;
 let solo=-1;  /* show and export one tape alone; not saved */
 function live(){
  const k={...S.knob},view={...S.view};let tracks=S.tracks,share=[...S.share];
- const p=S.probe,wave=(S.lfo.offset-50+S.lfo.amp*Math.sin(phase))/100,fit=(v,lo,hi)=>Math.min(hi,Math.max(lo,v+wave*(hi-lo)));
+ const p=S.lfo.amp?S.probe:'',wave=S.lfo.amp/100*((S.lfo.offset-50)/100+Math.sin(phase)),fit=(v,lo,hi)=>Math.min(hi,Math.max(lo,v+wave*(hi-lo)));
  let v;
  if(KNOBS[p])v=k[p]=fit(k[p],0,KNOBS[p][1]);
  else if(p==='x'||p==='y')view[p]+=wave*1000;
@@ -638,15 +655,16 @@ function live(){
  else if(p){const[,t,i]=p.split('.').map(Number),e=tracks[t]?.[i];
   if(e){v=fit(e[2],1,30);tracks=tracks.map((T,n)=>n===t?T.map((x,j)=>j===i?[x[0],x[1],v,x[3]]:x):T)}}
  if(v!==undefined)meters[p]?.(v);
+ if(!p&&S.probe){const[w,t,i]=S.probe.split('.');meters[S.probe]?.(w==='s'?S.share[t]:w==='w'?S.tracks[t]?.[i]?.[2]:S.knob[S.probe])}  /* needle back to rest */
  let grid=S.grid;
  if(solo>=0){tracks=[tracks[solo]];share=share.map((_,i)=>share[i?i:solo]);grid=S.grid.map((_,i)=>S.grid[i?i:solo])}
  return{k,view,tracks,share,grid};
 }
-function tick(ms){if(S.probe&&!$('sw').open){phase+=Math.min(.1,(ms-last)/1000)*2*Math.PI*.01*300**(S.lfo.freq/100);redraw()}last=ms;requestAnimationFrame(tick)}
+function tick(ms){if(S.probe&&S.lfo.amp&&!$('sw').open){phase+=Math.min(.1,(ms-last)/1000)*2*Math.PI*.01*300**(S.lfo.freq/100);redraw()}last=ms;requestAnimationFrame(tick)}
 function paint(){
  queued=false;if(!gl)return;
  const{k,view,tracks,share:live_share,grid}=live();
- const w=cv.clientWidth,h=cv.clientHeight,r=S.probe?1:Math.min(devicePixelRatio||1,2);  /* coarser while the LFO runs */
+ const w=cv.clientWidth,h=cv.clientHeight,r=S.probe&&S.lfo.amp?1:Math.min(devicePixelRatio||1,2);  /* coarser while the LFO runs */
  if(cv.width!==(w*r|0)||cv.height!==(h*r|0)){cv.width=w*r;cv.height=h*r}
  gl.viewport(0,0,cv.width,cv.height);
  const sums=tracks.map(t=>t.reduce((a,e)=>a+e[2],0)),all=tracks.flat();
@@ -716,20 +734,19 @@ function hover(cx,cy,pickOnly){
   for(let p=0;p<W*H;p++)if(blob[p]){const px=p%W,py=p/W|0;A++;x0=Math.min(x0,px);x1=Math.max(x1,px);y0=Math.min(y0,py);y1=Math.max(y1,py);
    P+=(px>0&&!blob[p-1])+(px<W-1&&!blob[p+1])+(py>0&&!blob[p-W])+(py<H-1&&!blob[p+W])}
   const k=perUnit()/S.view.zoom*b.width/W,fmt=v=>{const r=v*k;return Math.round(r<100?r:r/10)*(r<100?1:10)};
-  blob.size=(P?`~${fmt(2*A/(P*.785))} thick · `:'')+`${fmt(x1-x0+1)} × ${fmt(y1-y0+1)} blocks`+(!x0||!y0||x1===W-1||y1===H-1?' (runs off screen)':'');
+  blob.size=(P?`~${fmt(2*A/(P*.785))} thick · `:'')+`${fmt(x1-x0+1)} × ${fmt(y1-y0+1)} blocks`;
   over.width=W;over.height=H;ox.putImageData(img,0,0);
  }
  let i=id,t=Math.max(0,solo);if(solo<0)while(i>=S.tracks[t].length)i-=S.tracks[t++].length;
  const T=S.tracks[t],sum=T.reduce((a,e)=>a+e[2],0),bound=n=>(Math.round((1.2*(T.slice(0,n).reduce((a,e)=>a+e[2],0)/sum+edgeShift(fadeOf(T[n-1]),fadeMax(T[n-1],T[n],sum)))-.6)*1000)/1000+0).toFixed(3);
- tip.textContent=T[i][0]+(S.tracks.length>1?` · ${label(t)}`:'')+` · #${i+1} · `+(T.length<2?'all':!i?`below ${bound(1)}`:i===T.length-1?`above ${bound(i)}`:`${bound(i)} to ${bound(i+1)}`);
+ tip.textContent=T[i][0]+(S.tracks.length>1?` · ${label(t)}`:'')+` · #${i+1}`;
  tip.textContent+='\n'+blob.size;
  tip.hidden=false;
  tip.style.left=Math.min(cx-b.left+12,b.width-tip.offsetWidth-4)+'px';tip.style.top=Math.max(4,cy-b.top-28)+'px';
 }
 
 /* ---- datapack: every tape (or the soloed one) as a flat world. each track = a tinted plains biome at its own height ---- */
-const YS={sage:70,canyon:90,pine:76};
-const heightOf=n=>S.heights[n]??YS[n]??(/river/.test(n)?55:68+[...n].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7)%20);
+const heightOf=()=>70;  /* where a track with no spline yet sits */
 const NS='cg_mixtape',four=v=>Math.round(v*1e4)/1e4+0;
 const json=(o,d='')=>{if(!o||typeof o!=='object'||'location'in o&&typeof o.value==='number'||!Object.keys(o).length)return JSON.stringify(o);
  const a=Array.isArray(o),i=d+'  ';return(a?'[':'{')+'\n'+Object.entries(o).map(([k,v])=>i+(a?'':JSON.stringify(k)+': ')+json(v,i)).join(',\n')+'\n'+d+(a?']':'}')};
@@ -803,7 +820,7 @@ function packFiles(){
  const wave=axis=>({type:'minecraft:gradient',axis,from_coordinate:0,to_coordinate:128,from_value:-1,to_value:1,tiling:'mirrored_repeat'}),noiseB=y=>swamp(sb,y,{shift_y:yb});
  const PRESET={'x gradient':()=>wave('x'),'z gradient':()=>wave('z'),'waffle iron':()=>op('mul',.5,op('add',wave('x'),wave('z'))),'abs(noise B)':()=>({type:'minecraft:abs',input:noiseB(0)}),'3d noise B':()=>noiseB(sb)};
  /* a pasted function, made safe for 26.3: references read the wired input, removed types are swapped */
- const modern=o=>{if(typeof o==='number')return o;if(typeof o==='string')return input(wires[o]==='noise B');
+ const modern=o=>{if(typeof o==='number')return o;if(typeof o==='string')return input(wires[o]==='noise B'&&o!=='input');
   const t=String(o.type).replace('minecraft:','');
   if(t==='spline')return{type:'minecraft:spline',spline:modernSpline(o.spline)};
   if(t==='constant')return o.argument??o.value;
@@ -814,13 +831,10 @@ function packFiles(){
   for(const[k,x]of Object.entries(o))if(k!=='type'){const key={argument:'input',argument1:'left',argument2:'right',from_y:'from_coordinate',to_y:'to_coordinate'}[k]||k;out[key]=['axis','tiling','noise'].includes(k)?x:modern(x)}
   return out};
  const modernSpline=s=>typeof s==='number'?s:{coordinate:modern(s.coordinate),points:s.points.map(p=>({location:p.location,value:modernSpline(p.value?.spline??p.value),derivative:p.derivative||0}))};
- let signal;const injector=()=>{if(signal)return signal;
-  const made=which.map(i=>{const v=S.tracks[i].inject??S.editor?.setup?.inject;return v?.on&&(PRESET[v.preset]||v.fn!==null&&v.fn!==undefined)?(PRESET[v.preset]?PRESET[v.preset]():modern(v.fn)):noiseB(0)});
-  if(new Set(made.map(f=>JSON.stringify(f))).size===1)return signal=df('custom_functions/injector',cache(made[0]));
-  const each=made.map((f,t)=>df('custom_functions/injections/tape_'+t,cache(f)));
-  return signal=df('custom_functions/injector',cache({type:'minecraft:interval_select',input:tape,thresholds:made.slice(1).map((_,t)=>t+.5),functions:each}))};
+ const signal=(track,file)=>{const v=S.editor?.injects?.[track];
+  return df('custom_functions/injections/'+file,cache(v?.on&&(PRESET[v.preset]||v.fn!==null&&v.fn!==undefined)?(PRESET[v.preset]?PRESET[v.preset]():modern(v.fn)):noiseB(0)))};
  /* the table's own input, warped and nudged by the knobs */
- const carve=(o,b,track)=>{const name=o.coordinate,isB=wires[name]==='noise B';let main;
+ const carve=(o,b,track,injector)=>{const name=o.coordinate,isB=false;let main;
   const own=()=>{if(main)return main;const{before=0,warp=0,warpz=0,warpy=0}=b;
    if(!(before||warp||warpz||warpy))return main=input(isB);
    const s=isB?sb:sa,extra={};
@@ -831,7 +845,7 @@ function packFiles(){
    let f=warp||warpz||warpy?swamp(s,0,extra):input(isB);
    if(before)f=op('add',f,mul(before,injector()));
    return main=df('tables_input/'+track,cache(f))};
-  const coord=c=>typeof c==='object'?modern(c):c===name?own():input(wires[c]==='noise B');
+  const coord=c=>typeof c==='object'?modern(c):c===name?own():input(wires[c]==='noise B'&&c!==o.coordinate);
   /* a point's matrix nudge: a spline value can't hold a function, but a one-point spline on the signal is value + n * signal */
   const leaf=(v,n)=>typeof v==='number'?n?{coordinate:injector(),points:[{location:0,value:v,derivative:n}]}:v:nest(v.spline||v,n);
   const nest=(s,n,top)=>({coordinate:coord(s.coordinate),points:s.points.map(p=>({location:p.location,value:leaf(p.value,top?p.nudge||0:n),derivative:p.derivative||0}))});
@@ -839,7 +853,7 @@ function packFiles(){
  const names={},tables={},table=track=>{if(tables[track])return tables[track];
   const base=track.toLowerCase().replace(/[^a-z0-9_]+/g,'_')||'track';let b=base;for(let n=1;Object.values(names).includes(b);n++)b=base+'_'+n;names[track]=b;
   const flat=Math.round(((heightOf(track)-63)/128-.7)*100)/100+0,o=saved[track]?saved[track].spline||saved[track]:{coordinate:'input',points:spots.map(x=>point(x,flat))};
-  const knobs=saved[track]?.b||{},f={type:'minecraft:spline',spline:carve(o,knobs,b)};
+  const knobs=saved[track]?.b||{},injector=()=>signal(track,b),f={type:'minecraft:spline',spline:carve(o,knobs,b,injector)};
   return tables[track]=df('tables/'+b,knobs.after?op('add',f,mul(knobs.after,injector())):f)};
  /* along one tape: a table, or a lerp of two neighbours inside a fade. interval_select only runs the one in use */
  const blend=({T,joins})=>{const cuts=[],funcs=[table(T[0][0])];
@@ -925,7 +939,9 @@ function parse(text){
  let room=64;
  next.tracks=read.map(t=>{const out=t.names.slice(0,room).map((n,i)=>[n,/^#[0-9a-f]{6}$/i.test(t.colors[i])?t.colors[i]:COLOR[n]||'#888888',Math.min(30,Math.max(1,+t.widths[i]||10)),...readFade(t.fades[i])]);room-=out.length;return out}).filter(t=>t.length).slice(0,8);
  if(!next.tracks.length)return null;
- next.tracks.forEach((t,i)=>{if(injects[i])t.inject=injects[i]});
+ /* older saves kept one injector per tape: hand it to that tape's tracks, first tape wins */
+ const old=next.editor?.setup?.inject;
+ if(injects.length||old){const own=(next.editor??={}).injects??={};next.tracks.forEach((t,i)=>{for(const[name]of t)own[name]??=injects[i]||old||{on:false,fn:null}});if(next.editor.setup)delete next.editor.setup.inject}
  next.singles=singles;
  next.view.zoom=Math.min(20,Math.max(.25,next.view.zoom));
  if(next.knob.gate_on!==2){next.knob.gate_on=1;next.knob.gate||=40}  /* old skip saves become gate */
@@ -946,10 +962,10 @@ function openEditor(tape,i){
 }
 addEventListener('message',e=>{const f=$('swhold').firstChild;if(!f||e.source!==f.contentWindow||!swFor||swFor.world!==S)return;const d=e.data;
  if(d.sw==='ready'){const ed=S.editor||{},splines=Object.fromEntries(swFor.tracks.flatMap(t=>ed.splines?.[t.name]?[[t.name,ed.splines[t.name]]]:[]));
-  return f.contentWindow.postMessage({sw:'open',tracks:swFor.tracks,current:swFor.current,splines,setup:ed.setup,members:swFor.members,inject:swFor.tape.inject??ed.setup?.inject},'*')}
+  return f.contentWindow.postMessage({sw:'open',tracks:swFor.tracks,current:swFor.current,splines,setup:ed.setup,injects:ed.injects||{}},'*')}
  if(d.sw!=='state')return;const ed=S.editor??={},all=ed.splines??={};
  for(const[n,o]of Object.entries(d.splines))if(o)all[n]=o;else delete all[n];
- ed.setup={...d.setup,inject:ed.setup?.inject};swFor.tape.inject=d.inject;$('csv').value=toCsv();try{localStorage.setItem(KEY,$('csv').value)}catch{}});
+ ed.setup=d.setup;queueMicrotask(drawBin);ed.injects={...ed.injects,...d.injects};$('csv').value=toCsv();try{localStorage.setItem(KEY,$('csv').value)}catch{}});
 $('swx').onclick=()=>$('sw').close();
 $('sw').onclose=()=>{$('swhold').replaceChildren();swFor=null;build()};
 
@@ -1010,9 +1026,9 @@ $('paint').onclose=function(){if(this.returnValue!=='ok'){inked[1]=before;chip.s
 function stash([name,color]){if(name&&name!=='new'&&!BIN.some(b=>b[0]===name&&b[1]===color))BIN.push([name,color])}
 function drawBin(){
  $('crate').replaceChildren(...BIN.map((b,i)=>{
-  const dot=el('i',{}),card=el('div',{className:'card single',title:b[0],onpointerdown(e){if(e.target.tagName!=='BUTTON'&&(e.pointerType==='mouse'||e.target.className==='grip'))pull(e,b)}},
+  const dot=el('i',{}),shaped=!!S.editor?.splines?.[b[0]],card=el('div',{className:'card single'+(shaped?'':' bare'),title:b[0]+(shaped?' · has a spline':' · name only, no spline yet'),onpointerdown(e){if(e.target.tagName!=='BUTTON'&&(e.pointerType==='mouse'||e.target.className==='grip'))pull(e,b)}},
    el('div',{className:'grip'}),dot,el('span',{textContent:b[0]}),el('button',{textContent:'×',title:'delete single',onclick(){BIN.splice(i,1);drawBin();changed()}}));
-  dot.style.background=b[1];return card}));
+  dot.style.background=b[1];if(shaped)card.append(el('b',{textContent:'∿'}));return card}));
  if(!BIN.length)$('crate').append('name a track and it lands here');
 }
 /* drag a single out: a ghost follows the pointer, a lit bar marks the slot */
@@ -1029,6 +1045,13 @@ function pull(e,[name,color]){
   if(v.type==='pointerup'&&at>=0){const i=at;rearrange(()=>S.tracks[cur].splice(i,0,[name,color,10]))}};
  addEventListener('pointermove',move);addEventListener('pointerup',end);addEventListener('pointercancel',end);move(e);
 }
+/* every floating box moves by its title, like the singles bin */
+addEventListener('pointerdown',e=>{const h=e.target.closest?.('dialog h2'),d=h?.closest('dialog');if(!d||e.button||['sw','bin','brush'].includes(d.id))return;
+ e.preventDefault();const r=d.getBoundingClientRect(),dx=e.clientX-r.left,dy=e.clientY-r.top;
+ Object.assign(d.style,{position:'fixed',margin:0,right:'auto',bottom:'auto',width:r.width+'px',left:r.left+'px',top:r.top+'px'});
+ const move=v=>{d.style.left=Math.min(innerWidth-r.width,Math.max(0,v.clientX-dx))+'px';d.style.top=Math.min(Math.max(0,innerHeight-r.height),Math.max(0,v.clientY-dy))+'px'},
+  up=()=>{removeEventListener('pointermove',move);removeEventListener('pointerup',up);removeEventListener('pointercancel',up)};
+ addEventListener('pointermove',move);addEventListener('pointerup',up);addEventListener('pointercancel',up)});
 /* the bin window moves by its title bar and stays on screen */
 function place(x,y){const d=$('bin');d.style.left=Math.min(innerWidth-d.offsetWidth,Math.max(0,x))+'px';d.style.top=Math.min(innerHeight-40,Math.max(0,y))+'px'}
 $('binbar').onpointerdown=function(e){if(e.target.tagName==='BUTTON')return;e.preventDefault();const d=$('bin').getBoundingClientRect(),dx=e.clientX-d.left,dy=e.clientY-d.top;
@@ -1065,15 +1088,14 @@ function build(keepCards){
  $('tapehead').textContent=`${label(cur)}: ${T.length} tracks, low to high · first track is the ${g===2?'wall':'gate'}`;
  $('lfoknobs').replaceChildren(knob('freq',100,'freq',S.lfo,v=>(.01*300**(v/100)).toFixed(2)+'Hz'),knob('amp',100,'amp',S.lfo),knob('offset',100,'offset',S.lfo,v=>Math.round(v-50)));
  fillProbe();
+ const roll=$('rolls').querySelector('button');if(roll){roll.disabled=!!S.knob.dial_paint;roll.title=S.knob.dial_paint?'the map is painted, so there is no map noise to reroll':'new map noise'}
  const keep=$('tape').scrollLeft;
  const shift=(i,d)=>{if(T[i+d])rearrange(()=>[T[i],T[i+d]]=[T[i+d],T[i]])};
  $('tape').replaceChildren(...T.flatMap((t,i)=>{const c=el('div',{className:'card ch'},
   el('div',{className:'grip',title:'drag to reorder',onpointerdown:grab}),
   el('button',{className:'chip',title:'color',ariaLabel:t[0]+' color',onclick(){pick(t,this)}}),
   el('input',{type:'text',value:t[0],title:t[0],onfocus(){this.was=t[0]},oninput(){t[0]=this.value.replace(/[,\n]/g,' ');this.title=t[0];fillProbe();changed()},
-   onchange(){if(this.was in S.heights)S.heights[t[0]]??=S.heights[this.was];if(S.editor?.splines?.[this.was])S.editor.splines[t[0]]??=structuredClone(S.editor.splines[this.was]);this.was=t[0];c.querySelector('.y input').value=heightOf(t[0]);stash(t);drawBin();changed()}}),
-  el('label',{className:'y',title:'ground height in the datapack (water is 63)'},'y',el('input',{type:'number',min:-50,max:250,value:heightOf(t[0]),
-   onchange(){S.heights[t[0]]=Math.min(250,Math.max(-50,Math.round(+this.value||0)));T.forEach((e,j)=>{if(e[0]===t[0])$('tape').querySelector(`.ch[data-i="${j}"] .y input`).value=S.heights[t[0]]});changed()}})),
+   onchange(){if(this.was in S.heights)S.heights[t[0]]??=S.heights[this.was];if(S.editor?.splines?.[this.was])S.editor.splines[t[0]]??=structuredClone(S.editor.splines[this.was]);this.was=t[0];stash(t);drawBin();changed()}}),
   el('button',{className:'sp'+(S.editor?.splines?.[t[0]]?' on':''),textContent:'spline',title:'open the spline editor for this track',onclick(){openEditor(cur,i)}}),
   el('input',{type:'range',className:'fader',min:1,max:30,step:'any',value:t[2],ariaLabel:t[0]+' width',oninput(){t[2]=Math.round(this.value);changed()}}),
   el('div',{className:'r'},
@@ -1145,7 +1167,7 @@ $('fresh').onclick=()=>{if(!armed){$('fresh').textContent='wipe this one?';armed
  S=structuredClone(START);cur=0;solo=-1;for(const k of['map','tracks'])S.seed[k]=1+Math.random()*1e6|0;
  S.tracks.flat().forEach(stash);build();drawBin();changed();say('new world')};
 $('file').onchange=async function(){const f=this.files[0];if(f)say(fromCsv(await f.text())?'loaded '+f.name:'no names found');this.value=''};
-$('trackfile').onchange=async function(){const f=this.files[0];if(f){const p=parse(await f.text());if(p){addTrack(p.tracks[0],p.grid[0],p.names[0]);p.singles.forEach(stash);p.tracks[0].forEach(stash);drawBin();changed()}else say('no names found')}this.value=''};
+$('trackfile').onchange=async function(){const f=this.files[0];if(f){const p=parse(await f.text());if(p){addTrack(p.tracks[0],p.grid[0],p.names[0]);const own=(S.editor??={}).injects??={};for(const[t,v]of Object.entries(p.editor?.injects||{}))own[t]??=v;p.singles.forEach(stash);p.tracks[0].forEach(stash);drawBin();changed()}else say('no names found')}this.value=''};
 $('boxopen').onclick=()=>{$('boxmsg').textContent='';$('box').showModal()};
 $('boxx').onclick=()=>$('box').close();
 $('apply').onclick=()=>$('boxmsg').textContent=fromCsv($('csv').value)?'loaded':'no names found';
@@ -1215,7 +1237,7 @@ function fadeCtx(){const T=S.tracks[cur],i=T.indexOf(faded);if(i<0||i===T.length
  const a=T[i],b=T[i+1],sum=T.reduce((n,e)=>n+e[2],0),max=fadeMax(a,b,sum),f=fadeOf(a),w=Math.min(f.w,max),join=T.slice(0,i+1).reduce((n,e)=>n+e[2],0)/sum;
  return{a,b,f,w,max,join,X:t=>CW/2+(t-.5)*w/max*(CW-2*PAD),Y:y=>CH-PAD-y*(CH-2*PAD)}}
 function drawFade(){
- const c=fadeCtx();$('fadebox').hidden=!c;if(!c)return;
+ const c=fadeCtx(),box=$('fadebox');if(!c){box.close();return}if(!box.open){box.show();document.activeElement?.blur()}
  const{a,b,f,w,max,join,X,Y}=c,s=edgeShift(f,max),ex=CW/2+s/max*(CW-2*PAD);$('fadename').textContent=`fade · ${a[0]} → ${b[0]} · ${Math.round(w*100)}% of tape · biome edge ${(1.2*(join+s)-.6).toFixed(3)}${f.b==null?' (auto)':''}`;
  kx.clearRect(0,0,CW,CH+STRIP);kx.globalAlpha=.45;kx.fillStyle=a[1];kx.fillRect(0,0,CW/2,CH);kx.fillStyle=b[1];kx.fillRect(CW/2,0,CW/2,CH);kx.globalAlpha=1;
  kx.strokeStyle='#fff';kx.lineWidth=2;kx.beginPath();kx.moveTo(0,Y(0));
