@@ -2,7 +2,103 @@
 <html><head><meta charset="utf-8"><title>cg_terrain_mixtape</title>
 <meta name="claude:search" content="A map toy for laying out game biomes along one noise. Edit a tape of regions, warp it, drag and zoom the map, and save or load presets as comma separated lists.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://cgponkotsu.github.io/cg-benches-ui/cg.css">
+<style>/* cg.css: one rack, many gadgets. put this ABOVE a gadget's own <style>, so the gadget always wins:
+   <link rel="stylesheet" href="https://cgponkotsu.github.io/cg-benches-ui/cg.css">
+   edit it with live previews of every gadget: https://cgponkotsu.github.io/cg-benches-ui/ */
+
+/* paint: change a color here and it changes everywhere */
+:root{
+--bg:#141311;    /* behind the rack */
+--metal:#2a2825; /* rack panels, dialogs */
+--plate:#353330; /* buttons, cards */
+--line:#55514a;  /* soft border */
+--well:#111;     /* sunk in: screens, number boxes */
+--fg:#e8e4da;    /* text */
+--dim:#a9a397;   /* titles, hints */
+--off:#77726a;   /* text of whatever is not picked */
+--lit:#ffb02e;   /* the lamp: values, needles, on */
+--bad:#ff7a5c;   /* errors */
+--edge:1px solid #000;
+--fs:12px;       /* base text size */
+color-scheme:dark}
+*{box-sizing:border-box;line-height:1em}
+body{margin:0;background:var(--bg);color:var(--fg);font:var(--fs) ui-monospace,Menlo,Consolas,monospace}
+
+/* rack panel, with a screw in each corner */
+.rack{position:relative;min-width:0;background:var(--metal);border:var(--edge);border-radius:5px;padding:6px 12px;margin-bottom:6px}
+.rack:before,.rack:after{content:"";position:absolute;top:6px;bottom:6px;left:4px;width:5px;background:radial-gradient(circle,#999 40%,#0000 45%) top/5px 5px no-repeat,radial-gradient(circle,#999 40%,#0000 45%) bottom/5px 5px no-repeat}
+.rack:after{left:auto;right:4px}
+
+/* words */
+h2{font-size:10px;letter-spacing:2px;text-transform:uppercase;margin:0 0 5px;color:var(--dim)}
+summary{cursor:pointer;color:var(--dim);margin:4px 0}
+.help{font-size:10px;color:var(--dim);margin-bottom:5px}
+.err{color:var(--bad);white-space:pre-wrap}
+
+/* rows: .r wraps, .row never does, .strip scrolls sideways */
+.r{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.row{display:flex;gap:5px;margin:4px 0}
+.strip{display:flex;gap:3px;overflow-x:auto;padding-bottom:6px}
+
+/* button. lit when it has class "on" or aria-pressed=true */
+button{font:inherit;color:inherit;background:var(--plate);border:var(--edge);border-radius:3px;padding:3px 6px;margin:0 0 2px;cursor:pointer;box-shadow:inset 0 1px #fff2,0 2px #000}
+button:active{transform:translateY(2px);box-shadow:none}
+button.on,button[aria-pressed=true]{background:var(--lit);color:#000}
+:disabled{opacity:.35;cursor:default}
+
+/* boxes you type or pick in */
+input,select,textarea{font:inherit;color:var(--lit);background:var(--well);border:var(--edge);border-radius:3px;padding:3px 5px}
+textarea{width:100%;height:220px;color:var(--fg);white-space:pre}
+label{display:flex;align-items:center;gap:8px;margin:3px 0}
+label span{flex:none;width:64px;overflow:hidden;text-overflow:ellipsis}
+label input,label select{flex:1;min-width:0}
+
+/* screen: put it on a canvas or svg */
+.well{display:block;width:100%;background:var(--well);border:var(--edge);border-radius:3px;touch-action:none}
+
+/* knob: --a on the dial is its angle, -135deg to 135deg */
+.knobs{display:flex;flex-wrap:wrap;justify-content:space-around;align-items:flex-start;gap:4px 2px}
+.knob{width:52px;text-align:center;user-select:none;font-size:10px}
+.knob output{display:block;color:var(--lit)}
+.dial{position:relative;width:28px;height:28px;margin:0 auto 3px;border-radius:50%;background:radial-gradient(#55514b 55%,#1a1917 60%);border:2px solid #000;touch-action:none;cursor:ns-resize;transform:rotate(var(--a))}
+.dial:after{content:"";position:absolute;left:50%;top:1px;width:2px;height:9px;margin-left:-1px;background:var(--lit)}
+.dial:focus-visible{outline:2px solid var(--lit)}
+
+/* flip: two-way switch, a word above and below. aria-checked=true is down */
+.flip{display:flex;flex-direction:column;align-items:center;gap:2px;width:48px;font-size:10px;user-select:none}
+.flip span{cursor:pointer;color:var(--off)}
+.flip span.on{color:var(--fg)}
+.flip button{position:relative;width:18px;height:32px;padding:0;margin:0;border-radius:9px;background:var(--well);box-shadow:none}
+.flip button:active{transform:none}
+.flip button:after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:var(--lit)}
+.flip button[aria-checked=true]:after{top:16px}
+
+/* scrub: - number + , drag the number */
+.scrub{display:flex;align-items:center;gap:2px}
+.scrub button{margin:0;padding:3px 7px;touch-action:none;user-select:none}
+.scrub input{width:64px;text-align:center;cursor:ew-resize;touch-action:none;-moz-appearance:textfield}
+.scrub input::-webkit-inner-spin-button{display:none}
+.scrub:has(input:disabled) button{opacity:.35}
+
+/* slider lies down, .fader stands up. chrome and firefox each need their own copy of the cap */
+input[type=range]{appearance:none;height:20px;padding:0;border:0;background:linear-gradient(#000,#000) center/100% 4px no-repeat}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:14px;height:20px;border-radius:2px;border:var(--edge);background:linear-gradient(90deg,#777 45%,var(--lit) 45% 55%,#555 55%)}
+input[type=range]::-moz-range-thumb{width:12px;height:18px;border-radius:2px;border:var(--edge);background:linear-gradient(90deg,#777 45%,var(--lit) 45% 55%,#555 55%)}
+input.fader{writing-mode:vertical-lr;direction:rtl;width:30px;height:96px;margin:2px 0;background:linear-gradient(#000,#000) center/4px 100% no-repeat}
+input.fader::-webkit-slider-thumb{width:30px;height:16px;background:linear-gradient(#777 45%,var(--lit) 45% 55%,#555 55%)}
+input.fader::-moz-range-thumb{width:28px;height:14px;background:linear-gradient(#777 45%,var(--lit) 45% 55%,#555 55%)}
+
+/* card: a small thing that sits in a .strip. .grip is the ridged bit you drag it by */
+.card{flex:none;display:flex;flex-direction:column;align-items:center;gap:3px;background:var(--plate);border:var(--edge);border-radius:3px;padding:4px 2px}
+.card.held{outline:2px solid var(--lit)}
+.grip{align-self:stretch;height:11px;cursor:grab;touch-action:none;background:repeating-linear-gradient(#0000 0 2px,var(--off) 2px 3px) center/24px 9px no-repeat}
+.held .grip{cursor:grabbing}
+
+/* floating box. .bar is its title strip */
+dialog{background:var(--metal);color:var(--fg);border:var(--edge);border-radius:6px;padding:10px 12px;width:min(380px,92vw);max-height:90vh;overflow:auto;box-shadow:0 8px 30px #000a}
+.bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;cursor:move;touch-action:none}
+.bar h2{margin:0}
+</style>
 <style>/* only what this gadget does differently from cg.css */
 :root{--fs:11px;--bg:#d9d5cc}
 @media(prefers-color-scheme:dark){:root{--bg:#111010}}
@@ -45,19 +141,24 @@ button:disabled{opacity:.4;cursor:default}#crate{display:grid;grid-template-colu
 #cells{fill:none;stroke:#fff;stroke-width:1;stroke-dasharray:6 6;filter:drop-shadow(0 0 2px #000)}
 @media(max-width:780px){#view{flex-basis:100%;width:100%;height:48vh;z-index:1}aside{max-width:none}}
 #sw{margin:auto;width:96vw;max-width:96vw;height:94vh;max-height:94vh;padding:6px}#sw[open]{display:flex;flex-direction:column;gap:6px}#swbar{display:flex;justify-content:space-between;align-items:center}#swbar h2{margin:0}#swhold,#swhold iframe{flex:1;width:100%;height:100%;border:0;min-height:0}
-.ch .sp{width:48px;padding:1px}.ch .sp.on{background:var(--lit);color:#000}
+.ch .bio{width:48px;padding:0;font-size:9px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.ch.held,.ch.aim{outline:2px solid var(--lit)}.single.biome{border-color:var(--lit)}.single.biome span{white-space:normal;overflow-wrap:anywhere;line-height:1.1;text-align:center}
+#calcbtn{position:absolute;left:8px;bottom:8px;background:var(--metal)}#calc{position:fixed;left:12px;bottom:48px;top:auto;margin:0;width:min(330px,92vw);z-index:4}#calc .r{justify-content:space-between;align-items:center;margin-bottom:6px}#calc .r span{flex:1;margin-left:8px}#calcout{white-space:pre-wrap;font-size:11px}
+#help{width:min(460px,94vw);font-size:12px;line-height:1.35;z-index:5;position:fixed;top:12px}#help .r{justify-content:space-between}#help h3{margin:10px 0 4px;font-size:12px;color:var(--lit)}#help p,#help ul,#help ol,#help dl{margin:4px 0}#help ul,#help ol{padding-left:18px}#help dt{font-weight:bold}#help dd{margin:0 0 4px 12px}#help code{display:block;overflow-wrap:anywhere;user-select:all;padding:3px 0}
+.ch{width:auto;min-width:58px}.ch .bio{width:auto;min-width:48px;padding:0 3px}.ch .sp{width:48px;padding:1px}
+#fold{position:absolute;right:12px;top:4px;font-size:10px;padding:1px 6px}#fold[aria-pressed=true]{background:var(--lit);color:#000}
+.tc .stripe{display:none;width:58px;height:7px;border:1px solid #000}#tabs.folded .stripe{display:block}#tabs.folded .tc>:not(input[type=text],.stripe),#tabs.folded .tc.add{display:none}.ch .sp.on{background:var(--lit);color:#000}
 </style></head><body>
-<div id="view"><canvas id="map"></canvas><canvas id="over"></canvas><svg id="rule"><path id="cells"/><line id="rline"/><text id="rtext"></text></svg><div id="tip" hidden></div><div id="cross"><i></i><i></i><b></b><b></b></div><button id="singles" title="tracks you have named">singles bin</button><div id="tools"><button id="scale">scale</button><button id="measure" aria-pressed="false">ruler</button><button id="highlight" aria-pressed="true" title="outline and size of the region under the pointer">highlight</button></div></div>
+<div id="view"><canvas id="map"></canvas><canvas id="over"></canvas><svg id="rule"><path id="cells"/><line id="rline"/><text id="rtext"></text></svg><div id="tip" hidden></div><div id="cross"><i></i><i></i><b></b><b></b></div><button id="calcbtn" title="how common tracks are and how far apart">calculator</button><button id="singles" title="tracks you have named">singles bin</button><div id="tools"><button id="scale">scale</button><button id="measure" aria-pressed="false">ruler</button><button id="highlight" aria-pressed="true" title="outline and size of the region under the pointer">highlight</button></div></div>
 <aside>
 <section class="rack"><h2>memory (whole world) <span style="float:right">build: all tapes</span></h2>
- <div class="r"><button id="save" hidden>save world</button><button id="open">load world</button><button id="fresh">new world</button><button id="pack" hidden title="all tapes (or the soloed one) as a loadable flat world">save datapack</button><button id="boxopen">comma list</button><button id="home">recenter map</button><span id="msg"></span></div>
- <input type="file" id="file" accept=".csv,.txt,text/plain" hidden>
+ <div class="r"><button id="save" hidden>save world</button><button id="open">upload world</button><button id="fresh">new world</button><button id="import" title="pick your datapack folder: its biomes go in the singles bin">import pack</button><button id="pack" hidden title="all tapes (or the soloed one). after importing a pack, unzip this over its folder">save datapack</button><button id="boxopen">comma list</button><button id="home">recenter map</button><button id="helpbtn" title="what this is and how to use it">help</button><span id="msg"></span></div>
+ <input type="file" id="file" accept=".csv,.txt,text/plain" hidden><input type="file" id="packdir" webkitdirectory multiple hidden>
 </section>
 <div class="top">
  <section class="rack"><h2>world</h2><div class="knobs" id="world"></div></section>
  <section class="rack"><h2>playback</h2><div class="play"><div class="knobs" id="playback"></div><div id="rolls"><span>reroll</span></div></div></section>
 </div>
-<section class="rack"><h2>playlist</h2>
+<section class="rack"><h2>playlist</h2><button id="fold" title="shrink the tapes to their names">fold tapes</button>
  <div id="tabs" class="strip"></div>
  <details open><summary id="tapehead"></summary><div id="tape" class="strip"></div></details>
  <dialog id="fadebox"><div class="r"><h2 id="fadename"></h2><span><button id="fadeauto" title="biome edge back to where the fade is half way">auto edge</button> <button id="fadereset">reset</button> <button id="fadex" title="close">×</button></span></div>
@@ -69,7 +170,103 @@ button:disabled{opacity:.4;cursor:default}#crate{display:grid;grid-template-colu
 </aside>
 <dialog id="sw"><div id="swbar" class="bar"><h2 id="swhead"></h2><button id="swx">close</button></div><div id="swhold"></div></dialog>
 <script type="text/plain" id="swsrc"><!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>cg_splineworld</title>
-<link rel="stylesheet" href="https://cgponkotsu.github.io/cg-benches-ui/cg.css">
+<style>/* cg.css: one rack, many gadgets. put this ABOVE a gadget's own <style>, so the gadget always wins:
+   <link rel="stylesheet" href="https://cgponkotsu.github.io/cg-benches-ui/cg.css">
+   edit it with live previews of every gadget: https://cgponkotsu.github.io/cg-benches-ui/ */
+
+/* paint: change a color here and it changes everywhere */
+:root{
+--bg:#141311;    /* behind the rack */
+--metal:#2a2825; /* rack panels, dialogs */
+--plate:#353330; /* buttons, cards */
+--line:#55514a;  /* soft border */
+--well:#111;     /* sunk in: screens, number boxes */
+--fg:#e8e4da;    /* text */
+--dim:#a9a397;   /* titles, hints */
+--off:#77726a;   /* text of whatever is not picked */
+--lit:#ffb02e;   /* the lamp: values, needles, on */
+--bad:#ff7a5c;   /* errors */
+--edge:1px solid #000;
+--fs:12px;       /* base text size */
+color-scheme:dark}
+*{box-sizing:border-box;line-height:1em}
+body{margin:0;background:var(--bg);color:var(--fg);font:var(--fs) ui-monospace,Menlo,Consolas,monospace}
+
+/* rack panel, with a screw in each corner */
+.rack{position:relative;min-width:0;background:var(--metal);border:var(--edge);border-radius:5px;padding:6px 12px;margin-bottom:6px}
+.rack:before,.rack:after{content:"";position:absolute;top:6px;bottom:6px;left:4px;width:5px;background:radial-gradient(circle,#999 40%,#0000 45%) top/5px 5px no-repeat,radial-gradient(circle,#999 40%,#0000 45%) bottom/5px 5px no-repeat}
+.rack:after{left:auto;right:4px}
+
+/* words */
+h2{font-size:10px;letter-spacing:2px;text-transform:uppercase;margin:0 0 5px;color:var(--dim)}
+summary{cursor:pointer;color:var(--dim);margin:4px 0}
+.help{font-size:10px;color:var(--dim);margin-bottom:5px}
+.err{color:var(--bad);white-space:pre-wrap}
+
+/* rows: .r wraps, .row never does, .strip scrolls sideways */
+.r{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.row{display:flex;gap:5px;margin:4px 0}
+.strip{display:flex;gap:3px;overflow-x:auto;padding-bottom:6px}
+
+/* button. lit when it has class "on" or aria-pressed=true */
+button{font:inherit;color:inherit;background:var(--plate);border:var(--edge);border-radius:3px;padding:3px 6px;margin:0 0 2px;cursor:pointer;box-shadow:inset 0 1px #fff2,0 2px #000}
+button:active{transform:translateY(2px);box-shadow:none}
+button.on,button[aria-pressed=true]{background:var(--lit);color:#000}
+:disabled{opacity:.35;cursor:default}
+
+/* boxes you type or pick in */
+input,select,textarea{font:inherit;color:var(--lit);background:var(--well);border:var(--edge);border-radius:3px;padding:3px 5px}
+textarea{width:100%;height:220px;color:var(--fg);white-space:pre}
+label{display:flex;align-items:center;gap:8px;margin:3px 0}
+label span{flex:none;width:64px;overflow:hidden;text-overflow:ellipsis}
+label input,label select{flex:1;min-width:0}
+
+/* screen: put it on a canvas or svg */
+.well{display:block;width:100%;background:var(--well);border:var(--edge);border-radius:3px;touch-action:none}
+
+/* knob: --a on the dial is its angle, -135deg to 135deg */
+.knobs{display:flex;flex-wrap:wrap;justify-content:space-around;align-items:flex-start;gap:4px 2px}
+.knob{width:52px;text-align:center;user-select:none;font-size:10px}
+.knob output{display:block;color:var(--lit)}
+.dial{position:relative;width:28px;height:28px;margin:0 auto 3px;border-radius:50%;background:radial-gradient(#55514b 55%,#1a1917 60%);border:2px solid #000;touch-action:none;cursor:ns-resize;transform:rotate(var(--a))}
+.dial:after{content:"";position:absolute;left:50%;top:1px;width:2px;height:9px;margin-left:-1px;background:var(--lit)}
+.dial:focus-visible{outline:2px solid var(--lit)}
+
+/* flip: two-way switch, a word above and below. aria-checked=true is down */
+.flip{display:flex;flex-direction:column;align-items:center;gap:2px;width:48px;font-size:10px;user-select:none}
+.flip span{cursor:pointer;color:var(--off)}
+.flip span.on{color:var(--fg)}
+.flip button{position:relative;width:18px;height:32px;padding:0;margin:0;border-radius:9px;background:var(--well);box-shadow:none}
+.flip button:active{transform:none}
+.flip button:after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:var(--lit)}
+.flip button[aria-checked=true]:after{top:16px}
+
+/* scrub: - number + , drag the number */
+.scrub{display:flex;align-items:center;gap:2px}
+.scrub button{margin:0;padding:3px 7px;touch-action:none;user-select:none}
+.scrub input{width:64px;text-align:center;cursor:ew-resize;touch-action:none;-moz-appearance:textfield}
+.scrub input::-webkit-inner-spin-button{display:none}
+.scrub:has(input:disabled) button{opacity:.35}
+
+/* slider lies down, .fader stands up. chrome and firefox each need their own copy of the cap */
+input[type=range]{appearance:none;height:20px;padding:0;border:0;background:linear-gradient(#000,#000) center/100% 4px no-repeat}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:14px;height:20px;border-radius:2px;border:var(--edge);background:linear-gradient(90deg,#777 45%,var(--lit) 45% 55%,#555 55%)}
+input[type=range]::-moz-range-thumb{width:12px;height:18px;border-radius:2px;border:var(--edge);background:linear-gradient(90deg,#777 45%,var(--lit) 45% 55%,#555 55%)}
+input.fader{writing-mode:vertical-lr;direction:rtl;width:30px;height:96px;margin:2px 0;background:linear-gradient(#000,#000) center/4px 100% no-repeat}
+input.fader::-webkit-slider-thumb{width:30px;height:16px;background:linear-gradient(#777 45%,var(--lit) 45% 55%,#555 55%)}
+input.fader::-moz-range-thumb{width:28px;height:14px;background:linear-gradient(#777 45%,var(--lit) 45% 55%,#555 55%)}
+
+/* card: a small thing that sits in a .strip. .grip is the ridged bit you drag it by */
+.card{flex:none;display:flex;flex-direction:column;align-items:center;gap:3px;background:var(--plate);border:var(--edge);border-radius:3px;padding:4px 2px}
+.card.held{outline:2px solid var(--lit)}
+.grip{align-self:stretch;height:11px;cursor:grab;touch-action:none;background:repeating-linear-gradient(#0000 0 2px,var(--off) 2px 3px) center/24px 9px no-repeat}
+.held .grip{cursor:grabbing}
+
+/* floating box. .bar is its title strip */
+dialog{background:var(--metal);color:var(--fg);border:var(--edge);border-radius:6px;padding:10px 12px;width:min(380px,92vw);max-height:90vh;overflow:auto;box-shadow:0 8px 30px #000a}
+.bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;cursor:move;touch-action:none}
+.bar h2{margin:0}
+</style>
 <style>/* only what this gadget does differently from cg.css */
 body{display:flex;flex-wrap:wrap;height:100vh}
 #view{flex:1 1 400px;position:relative;min-height:320px;height:100%;background:#0e0d0c}#gl{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
@@ -536,6 +733,44 @@ if(!gl)$('err').textContent='this browser has no WebGL2, so the 3D view cannot d
 </script>
 <dialog id="box"><h2>comma list (whole world)</h2><textarea id="csv" spellcheck="false"></textarea>
 <div class="r"><span id="boxmsg"></span><button id="apply">load from box</button><button id="copy">copy text</button><button id="boxx">close</button></div></dialog>
+<dialog id="calc"><div class="r"><h2>calculator</h2><button id="calcx" title="close">×</button></div><div class="r"><button id="picka" aria-pressed="false">pick A</button><span id="gota"></span></div><div class="r"><button id="pickb" aria-pressed="false">pick B</button><span id="gotb"></span></div><div class="r"><button id="calcfar">distance apart</button><button id="calccommon">how common</button><button id="calcclear">clear</button></div><div id="calcout"></div></dialog>
+<dialog id="help"><div class="r"><h2>help</h2><button id="helpx" title="close">×</button></div>
+<h3>what it is</h3>
+<p>A top-down planner for <em>which terrain goes where</em>. It exports a Minecraft 26.3 datapack (format 121) made of density functions. The map is a preview: same math, different noise seeds than the game.</p>
+<dl>
+<dt>track</dt><dd>one terrain type: a name, a spline (its heights) and a biome. Tracks with the same name share spline and biome.</dd>
+<dt>tape</dt><dd>tracks in a row, low to high. Neighbors can fade into each other (the diamonds). The first track is what shows at the tape's borders.</dd>
+<dt>dial</dt><dd>where on the tape a spot lands: from a shared noise, or from that tape's painting (a repeating 3000 block cell).</dd>
+<dt>blobs / corridor</dt><dd>which tape you're on. Blobs: a noise per tape, highest score wins. Corridor: one noise cut into stripes, tapes stay in order.</dd>
+<dt>gate / wall</dt><dd>at a tape border, ease down to the first track, or cut to a hard strip of it.</dd>
+<dt>Blob Greed</dt><dd>blobs only. 0: the painting ignores the blob's shape. Higher: the dial leans toward low at the rim, high at the core.</dd>
+</dl>
+<h3>start</h3>
+<ol>
+<li><b>import pack</b>: pick your datapack folder (the one with pack.mcmeta). Its biomes go in the singles bin.</li>
+<li>Drag a biome onto a track, or between tracks to make a new one. <b>–</b> means placeholder.</li>
+<li><b>save datapack</b>, then unzip over your pack folder, merging and replacing:<code>unzip -o cg_mixtape_overlay.zip -d path/to/your_pack</code></li>
+<li><b>import pack</b> once more. Surface rules now live in data/cg_harmony/worldgen/material_rule/surface.json. Edit them there.</li>
+</ol>
+<p>No pack? Skip the import: save datapack gives a complete standalone one.</p>
+<h3>layout loop</h3>
+<p>tweak → save datapack → unzip over → <b>new world</b> in the game.</p>
+<h3>biome loop</h3>
+<ul>
+<li>data/cg_mixtape gets overwritten on each save. Don't edit there.</li>
+<li>To make a placeholder real, copy it into your pack's biome folder, named like its track, and import pack again.</li>
+<li>Import again after adding, renaming or deleting a biome.</li>
+<li>"feature order cycle" on load: two biomes list the same features in a different order.</li>
+</ul>
+<h3>handy</h3>
+<ul>
+<li><b>spline</b> on a track (or right-click it on the map): shape its heights.</li>
+<li><b>calculator</b>: how common tracks are, how far apart.</li>
+<li><b>solo</b>: show and export one tape.</li>
+<li><b>fold tapes</b>: shrink tapes to names and track colors.</li>
+<li><b>save world</b>: a CSV backup of your setup. The browser autosave is per browser and can be lost.</li>
+</ul>
+</dialog>
 <dialog id="bin"><div id="binbar" class="bar"><h2>singles</h2><button id="binx" title="close">×</button></div><div id="crate"></div></dialog>
 <dialog id="brush"><div id="brushbar" class="bar"><h2>compass paint · one 3000 block cell</h2><button id="brushx" title="close">×</button></div>
 <canvas id="cell" class="well" width="240" height="240"></canvas>
@@ -554,7 +789,7 @@ if(!gl)$('err').textContent='this browser has no WebGL2, so the 3D view cannot d
 const $=id=>document.getElementById(id);
 const COLOR={sage:'#ba7517',canyon:'#d85a30',pine:'#0f6e56',river:'#378add'};
 const START={tracks:['sage canyon pine canyon sage river pine canyon'.split(' ').map(n=>[n,COLOR[n],10])],
- knob:{edge_wiggle:50,track_scale:89,gate:40,gate_on:1,blobs:0,cell:3,cross:1,wall:15,dial_paint:0},lfo:{freq:50,amp:25,offset:50},probe:'',heights:{},names:Array(8).fill(''),share:[10,10,10,10,10,10,10,10],grid:Array.from({length:8},packCompass),seed:{map:3,tracks:7},view:{x:0,y:0,zoom:3}};
+ knob:{edge_wiggle:50,track_scale:89,gate:40,gate_on:1,blobs:0,cell:3,cross:1,wall:15,dial_paint:0},lfo:{freq:50,amp:25,offset:50},probe:'',heights:{},names:Array(8).fill(''),share:[10,10,10,10,10,10,10,10],link:[0,0,0,0,0,0,0,0],grid:Array.from({length:8},packCompass),seed:{map:3,tracks:7},view:{x:0,y:0,zoom:3}};
 /* her pack's compass (without the wobble), read off at the 12x12 points; -0.5..1 there becomes -0.6..0.6 on the tape */
 function packCompass(){
  const P=[[0,1,0],[.25,.5,0],[.4,.3,1],[.5,.05,-.4],[.6,0,0],[.695,0,0],[.8,0,0],[.89,.05,.4],[1,1,0]],R=[[0,1,0],[.2,1,0],[.36,0,0],[1,0,0]];
@@ -578,7 +813,7 @@ const VERT=`#version 300 es
 void main(){gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,0,1);}`;
 const FRAG=`#version 300 es
 precision highp float;precision highp int;
-uniform vec2 res,cam;uniform float zoom;uniform int seed,tseed,n,nt,pick,blobs;uniform float tsize,ewig,gatew,wall,share[8];
+uniform vec2 res,cam;uniform float zoom;uniform int seed,tseed,n,nt,pick,blobs;uniform float tsize,ewig,gatew,wall,share[8],link[8];
 uniform int painted;uniform float bpu;uniform highp sampler2D grid,fades;  /* x: the 144 points, y: which tape */
 uniform float edge[64];uniform vec3 col[64];out vec4 o;
 /* minecraft noise: two improved-perlin copies, scaled so ~99.7% lands in -1..1; sampled on a y slice like y_scale 0 */
@@ -616,8 +851,10 @@ void main(){
    float c=1./(1.+exp(-5.1*nz(tp,tseed))),total=0.,at=0.;for(int t=0;t<nt;t++)total+=share[t];
    for(int t=0;t<nt-1;t++){at+=share[t]/total;if(c>=at)k=t+1;float e=(c-at)*float(nt);d=min(d,abs(e));}
   }
-  if(wall>0.)q=d<wall?float(k):float(k)+dial(k,bp,un);          /* hard band of track 1 */
-  else q=float(k)+dial(k,bp,un)*clamp(d/gatew,0.,1.);           /* gate: squash the dial toward track 1 */
+  float at=dial(k,bp,un);
+  if(blobs==1)at=mix(at,min(1.-exp(-2.*d),.9999),link[k]);      /* link: paint leans toward blob depth, evened to 0..1 */
+  if(wall>0.)q=d<wall?float(k):float(k)+at;                     /* hard band of track 1 */
+  else q=float(k)+at*clamp(d/gatew,0.,1.);           /* gate: squash the dial toward track 1 */
  }
  int i=0;while(i<n-1&&q>=edge[i])i++;
  int j=-1;float m=0.;  /* j = the join this spot is inside, m = how far across it */
@@ -637,15 +874,15 @@ function initGl(){
   if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(s));gl.attachShader(pr,s)}
  gl.linkProgram(pr);gl.useProgram(pr);
  for(const unit of[1,0]){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());for(const q of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,q,gl.NEAREST)}
- for(const k of'painted bpu grid fades blobs wall share res cam zoom seed tseed n nt pick tsize ewig gatew edge col'.split(' '))U[k]=gl.getUniformLocation(pr,k);
+ for(const k of'painted bpu grid fades blobs wall share link res cam zoom seed tseed n nt pick tsize ewig gatew edge col'.split(' '))U[k]=gl.getUniformLocation(pr,k);
 }
 const KNOBS={track_scale:['tape size',100],edge_wiggle:['edge wiggle',100],gate:['gate',200],wall:['wall',100]};
-const seamOf=k=>k.blobs&&k.gate_on!==2?1:2;  /* 1 gate, 2 wall. corridor is always wall */
+const seamOf=k=>k.gate_on!==2?1:2;  /* 1 gate, 2 wall */
 const label=t=>S.names[t]||`tape ${t+1}`,short=t=>label(t).slice(0,6);
 const meters={};let phase=0,last=0;
 let solo=-1;  /* show and export one tape alone; not saved */
 function live(){
- const k={...S.knob},view={...S.view};let tracks=S.tracks,share=[...S.share];
+ const k={...S.knob},view={...S.view};let tracks=S.tracks,share=[...S.share],link=[...S.link];
  const p=S.lfo.amp?S.probe:'',wave=S.lfo.amp/100*((S.lfo.offset-50)/100+Math.sin(phase)),fit=(v,lo,hi)=>Math.min(hi,Math.max(lo,v+wave*(hi-lo)));
  let v;
  if(KNOBS[p])v=k[p]=fit(k[p],0,KNOBS[p][1]);
@@ -657,13 +894,13 @@ function live(){
  if(v!==undefined)meters[p]?.(v);
  if(!p&&S.probe){const[w,t,i]=S.probe.split('.');meters[S.probe]?.(w==='s'?S.share[t]:w==='w'?S.tracks[t]?.[i]?.[2]:S.knob[S.probe])}  /* needle back to rest */
  let grid=S.grid;
- if(solo>=0){tracks=[tracks[solo]];share=share.map((_,i)=>share[i?i:solo]);grid=S.grid.map((_,i)=>S.grid[i?i:solo])}
- return{k,view,tracks,share,grid};
+ if(solo>=0){tracks=[tracks[solo]];share=share.map((_,i)=>share[i?i:solo]);link=link.map((_,i)=>link[i?i:solo]);grid=S.grid.map((_,i)=>S.grid[i?i:solo])}
+ return{k,view,tracks,share,link,grid};
 }
 function tick(ms){if(S.probe&&S.lfo.amp&&!$('sw').open){phase+=Math.min(.1,(ms-last)/1000)*2*Math.PI*.01*300**(S.lfo.freq/100);redraw()}last=ms;requestAnimationFrame(tick)}
 function paint(){
  queued=false;if(!gl)return;
- const{k,view,tracks,share:live_share,grid}=live();
+ const{k,view,tracks,share:live_share,link,grid}=live();
  const w=cv.clientWidth,h=cv.clientHeight,r=S.probe&&S.lfo.amp?1:Math.min(devicePixelRatio||1,2);  /* coarser while the LFO runs */
  if(cv.width!==(w*r|0)||cv.height!==(h*r|0)){cv.width=w*r;cv.height=h*r}
  gl.viewport(0,0,cv.width,cv.height);
@@ -671,7 +908,7 @@ function paint(){
  const edge=tracks.flatMap((t,n)=>{let a=0;return t.map(e=>n+(a+=e[2])/sums[n])});
  const col=all.flatMap(t=>[1,3,5].map(i=>parseInt(t[1].slice(i,i+2),16)/255));
  gl.uniform2f(U.res,cv.width,cv.height);gl.uniform2f(U.cam,view.x,view.y);gl.uniform1f(U.zoom,view.zoom*r);
- gl.uniform1f(U.tsize,30*20**(k.track_scale/100));gl.uniform1f(U.gatew,Math.max(.0001,k.gate*.0049));gl.uniform1f(U.wall,seamOf(k)===2?Math.max(.0001,k.wall*.0015):0);gl.uniform1fv(U.share,live_share.map(v=>Math.max(1,v)));
+ gl.uniform1f(U.tsize,30*20**(k.track_scale/100));gl.uniform1f(U.gatew,Math.max(.0001,k.gate*.0049));gl.uniform1f(U.wall,seamOf(k)===2?Math.max(.0001,k.wall*.0015):0);gl.uniform1fv(U.share,live_share.map(v=>Math.max(1,v)));gl.uniform1fv(U.link,link.map(v=>v/100));
  gl.uniform1f(U.ewig,k.edge_wiggle*1.6);
  gl.uniform1i(U.seed,S.seed.map);gl.uniform1i(U.tseed,S.seed.tracks);
  gl.uniform1i(U.n,edge.length);gl.uniform1i(U.nt,tracks.length);gl.uniform1i(U.blobs,k.blobs);gl.uniform1fv(U.edge,edge);gl.uniform3fv(U.col,col);
@@ -789,8 +1026,11 @@ function packFiles(){
    const score=which.map((_,t)=>df(`selectors/playlists/mixtape/blobs/score_${t}`,cache(spline(noise('tape_'+t,across,extra),[-1.6,-1.2,-.9,-.65,-.45,-.25,0,.25,.45,.65,.9,1.2,1.6].map(z=>curve(z,Math.log(share[t])))))));
    const best=df('selectors/playlists/mixtape/blobs/best_score',cache(chain(score)));
    const winner=(of,t=0)=>t===nt-1?of(t):choice(op('sub',score[t],best),0,1e6,of(t),winner(of,t+1));
+   /* link: the spot on the tape = painting, crossfaded toward blob depth. depth is evened out: -0.6 + 1.2*(1-e^(-2 lead)) */
+   const ring=(t,lead)=>df(`selectors/playlists/mixtape/blobs/depth_${t}`,cache(spline(lead,[0,.25,.5,1,1.5,3].map(x=>({location:x,value:four(.6-1.2*Math.exp(-2*x)),derivative:four(2.4*Math.exp(-2*x))})))));
    const seam=t=>{const lead=df(`selectors/playlists/mixtape/blobs/lead_${t}`,cache(op('mul',op('sub',best,chain(score.filter((_,j)=>j!==t))),.5)));  /* distance from the border */
-    return wall?choice(lead,-1e6,four(wall),-.6,dials[t]):op('sub',op('mul',op('add',dials[t],.6),clamp(op('mul',lead,six(1/gate)),0,1)),.6)};
+    const L=S.link[which[t]]/100,dial=L?df(`selectors/playlists/mixtape/blobs/linked_${t}`,cache(op('add',op('mul',dials[t],four(1-L)),op('mul',ring(t,lead),four(L))))):dials[t];
+    return wall?choice(lead,-1e6,four(wall),-.6,dial):op('sub',op('mul',op('add',dial,.6),clamp(op('mul',lead,six(1/gate)),0,1)),.6)};
    tape=df('selectors/playlists/mixtape/tape',cache(winner(t=>t)));
    position=df('selectors/playlists/mixtape/position',cache(winner(seam)));
   }else{
@@ -801,7 +1041,15 @@ function packFiles(){
    for(let t=1;t<nt;t++){sum+=share[t-1]/total;cutAt(cuts,picks,z(sum),t);cutAt(at,spots,z(sum-wall/nt),-.6);cutAt(at,spots,z(sum+wall/nt),dials[t])}
    const select=(thresholds,functions)=>({type:'minecraft:interval_select',input:n,thresholds,functions});
    tape=df('selectors/playlists/mixtape/tape',cache(select(cuts,picks)));
-   position=df('selectors/playlists/mixtape/position',cache(select(at,spots)));
+   if(wall)position=df('selectors/playlists/mixtape/position',cache(select(at,spots)));
+   else{
+    /* gate: how far this spot is from the nearest cut, in tape widths. the noise is evened to 0..1 first, like the map */
+    const even=df('selectors/playlists/mixtape/corridor/evened_noise',cache(spline(n,[-1.6,-1.2,-.9,-.65,-.45,-.25,0,.25,.45,.65,.9,1.2,1.6].map(x=>{const c=1/(1+Math.exp(-5.1*x));return{location:x,value:four(c),derivative:four(5.1*c*(1-c))}}))));
+    let cut=0;const to=share.slice(0,-1).map(w=>({type:'minecraft:abs',input:op('add',even,-six(cut+=w/total))}));
+    const depth=df('selectors/playlists/mixtape/corridor/distance_to_cut',cache(op('mul',to.reduce((a,b)=>op('min',a,b)),nt)));
+    const dial=df('selectors/playlists/mixtape/corridor/dial',cache(select(cuts,picks.map(t=>dials[t]))));
+    position=df('selectors/playlists/mixtape/position',cache(op('sub',op('mul',op('add',dial,.6),clamp(op('mul',depth,six(1/gate)),0,1)),.6)));
+   }
   }
  }
 
@@ -868,26 +1116,31 @@ function packFiles(){
  /* the editor's ruler: y = 63 + 128 * (value + 0.7) */
  df('terrain_output/y_gradient',{type:'minecraft:gradient',axis:'y',from_coordinate:-64,to_coordinate:320,from_value:1.6921875,to_value:-1.3078125});
  df('terrain_output/final_density',{type:'minecraft:interpolated',cell_size_xz:4,cell_size_y:8,input:op('add',id('tables_blend'),id('terrain_output/y_gradient'))}); // 26.4: becomes upscale
- df('terrain_output/chunk_surface_level',{type:'minecraft:find_top_surface',cell_height:8,density:id('terrain_output/final_density'),lower_bound:-64,upper_bound:320});
+ /* surface height straight from the tables (value 0 = y152.6, less 8 blocks margin). searching final_density for it made chunks crawl */
+ df('terrain_output/chunk_surface_level',op('add',op('mul',id('tables_blend'),128),144.6));
 
  /* biomes: one per track name. continentalness = position on the tape, temperature = which tape */
- const ids={},spot=t=>four(t*.2-.8),entries=tapes.flatMap(({T,joins},t)=>T.map((e,i)=>{let b=ids[e[0]];
-  if(!b){const base=e[0].toLowerCase().replace(/[^a-z0-9_]+/g,'_')||'track';b=base;for(let n=1;Object.values(ids).includes(b);n++)b=base+'_'+n;ids[e[0]]=b;
+ const ids={},spot=t=>four(t*.2-.8),entries=tapes.flatMap(({T,joins},t)=>T.map((e,i)=>{let b=ids[e[0]];const real=biomeOf(e[0]);
+  if(!b&&!real){const base=e[0].toLowerCase().replace(/[^a-z0-9_]+/g,'_')||'track';b=base;for(let n=1;Object.values(ids).includes(b);n++)b=base+'_'+n;ids[e[0]]=b;
    put(`data/${NS}/worldgen/biome/${b}.json`,{attributes:{'minecraft:visual/sky_color':'#78a7ff'},carvers:[],downfall:.4,
     effects:{foliage_color:e[1],grass_color:e[1],water_color:'#3f76e4'},features:[[],[],[],[],[],[],[],[],[],['minecraft:patch_grass_plain']],has_precipitation:true,temperature:.8})}
-  return{biome:id(b),parameters:{temperature:spot(t),humidity:0,continentalness:[i?joins[i-1].biome:-2,i<joins.length?joins[i].biome:2],erosion:0,weirdness:0,depth:0,offset:0}}}));
+  return{biome:real||id(b),parameters:{temperature:spot(t),humidity:0,continentalness:[i?joins[i-1].biome:-2,i<joins.length?joins[i].biome:2],erosion:0,weirdness:0,depth:0,offset:0}}}));
  put('data/minecraft/dimension/overworld.json',{type:'minecraft:overworld',generator:{type:'minecraft:noise',settings:id('flat_mixtape'),biome_source:{type:'minecraft:multi_noise',biomes:entries}}});
 
  const top={type:'minecraft:stone_depth',offset:0,surface_type:'floor',add_surface_depth:false,secondary_depth_range:0};
- put(`data/${NS}/worldgen/noise_settings/flat_mixtape.json`,{default_block:'minecraft:stone',default_fluid:'minecraft:water',disable_mob_generation:true,legacy_random_source:false,
-  material_rule:{type:'minecraft:sequence',sequence:[
+ const own=S.pack?.settings,stock={type:'minecraft:sequence',sequence:[
    {type:'minecraft:condition',if_true:top,then_run:{type:'minecraft:condition',if_true:{type:'minecraft:water',offset:0,surface_depth_multiplier:0,add_stone_depth:false},then_run:{type:'minecraft:block',result_state:'minecraft:grass_block'}}},
-   {type:'minecraft:condition',if_true:{...top,add_surface_depth:true},then_run:{type:'minecraft:block',result_state:'minecraft:dirt'}}]},
+   {type:'minecraft:condition',if_true:{...top,add_surface_depth:true},then_run:{type:'minecraft:block',result_state:'minecraft:dirt'}}]};
+ let rule=own?.material_rule??stock;
+ /* first time: move your surface rules into their own file, which later exports leave alone */
+ if(own&&!own.kept&&typeof rule==='object'){put('data/cg_harmony/worldgen/material_rule/surface.json',rule);rule=MINE}
+ put(`data/${NS}/worldgen/noise_settings/flat_mixtape.json`,{default_block:own?.default_block??'minecraft:stone',default_fluid:'minecraft:water',disable_mob_generation:own?.disable_mob_generation??true,legacy_random_source:false,
+  material_rule:rule,
   noise:{height:384,min_y:-64},
   noise_router:{chunk_surface_level:id('terrain_output/chunk_surface_level'),continents:position,depth:0,erosion:0,final_density:id('terrain_output/final_density'),ridges:0,
    temperature:nt>1?op('add',op('mul',tape,.2),-.8):-.8,vegetation:0},
   sea_level:63,spawn_target:[]});
- put('pack.mcmeta',{pack:{min_format:[121,0],max_format:[121,0],description:`mixtape: ${nt>1?nt+' tapes':label(which[0])}`}});
+ if(!S.pack)put('pack.mcmeta',{pack:{min_format:[121,0],max_format:[121,0],description:`mixtape: ${nt>1?nt+' tapes':label(which[0])}`}});
  return files;
 }
 /* zip, stored not squeezed */
@@ -905,11 +1158,42 @@ function zip(files){
  return new Blob([...out,...dir,le([0x06054b50,4],[0,2],[0,2],[n,2],[n,2],[size,4],[at,4],[0,2])],{type:'application/zip'});
 }
 
+/* ---- your pack: its biomes, and the surface settings the export hands back ---- */
+const MINE='cg_harmony:surface';
+const ALIAS={sage:'sage_1',lush_sage:'sage_2',pine:'pine_forest_1',lush_pine:'pine_forest_2',deep_pine:'deep_pine_forest_1',deep_lush_pine:'deep_pine_forest_2',dry_canyon:'wooded_badlands_1',riverland:'stony_shore_1',windswept:'windswept_1',sedge:'river'};  /* first guess only */
+const biomeOf=name=>S.pack?.use[name]||null,bname=id=>id.split(':')[1];
+/* a biome's label in the bin; the namespace only shows when two share a name */
+const labelOf=id=>Object.keys(S.pack.biomes).some(o=>o!==id&&bname(o)===bname(id))?id:bname(id);
+function autoLink(){if(!S.pack)return;const ids=Object.keys(S.pack.biomes);
+ for(const[name]of S.tracks.flat()){if(name in S.pack.use)continue;
+  for(const want of[name,name+'_1',name+'_0',ALIAS[name]]){const id=want&&(ids.find(i=>i===want)||ids.find(i=>bname(i)===want));if(id){S.pack.use[name]=id;break}}}}
+function stashBiomes(){if(!S.pack)return;const own=Object.entries(S.pack.biomes).map(([id,c])=>[labelOf(id),c,id]);
+ BIN.splice(0,BIN.length,...own,...BIN.filter(b=>!b[2]))}
+const hex=c=>typeof c==='number'?'#'+(c&0xffffff).toString(16).padStart(6,'0'):/^#[0-9a-f]{6}$/i.test(c)?c:null;
+async function importPack(list){
+ const files={};for(const f of list){const m=/(?:^|\/)data\/(.+\.json)$/.exec(f.webkitRelativePath||f.name);if(m)files[m[1]]=f}
+ const read=async path=>{try{return files[path]?JSON.parse(await files[path].text()):null}catch{return null}};
+ const biomes={},bad=[];
+ for(const path of Object.keys(files).sort()){const m=/^([a-z0-9_.-]+)\/worldgen\/biome\/([a-z0-9_./-]+)\.json$/.exec(path);if(!m||m[1]===NS)continue;
+  const o=await read(path);if(!o){bad.push(m[2]);continue}
+  biomes[m[1]+':'+m[2]]=hex(o.effects?.grass_color)||hex(o.effects?.foliage_color)||'#888888'}
+ if(!Object.keys(biomes).length)return say('no biomes in that folder. pick the pack folder (the one with pack.mcmeta)');
+ /* surface settings: your mixtape if it already carries them, else your overworld */
+ const mix=await read(NS+'/worldgen/noise_settings/flat_mixtape.json'),over=await read('minecraft/worldgen/noise_settings/overworld.json');
+ const stock=o=>o.default_block==='minecraft:stone'&&o.material_rule?.sequence?.length===2,from=mix&&!stock(mix)?mix:over||mix;
+ const kept=!!files['cg_harmony/worldgen/material_rule/surface.json'];  /* rules already in their own file: never written again */
+ const settings=from?{material_rule:kept?MINE:from.material_rule,default_block:from.default_block,disable_mob_generation:from.disable_mob_generation,kept}:null;
+ const use={};for(const[n,id]of Object.entries(S.pack?.use||{}))if(id===null||biomes[id])use[n]=id;
+ S.pack={use,biomes,settings};autoLink();stashBiomes();build();drawBin();changed();
+ if(!$('bin').open)$('bin').show();
+ say(`${Object.keys(biomes).length} biomes in the singles bin${bad.length?' · unreadable: '+bad.join(' '):''}`);
+}
+
 /* ---- presets ---- */
 const trackLines=t=>[['tape',...t.map(e=>e[0])],['widths',...t.map(e=>e[2])],['colors',...t.map(e=>e[1])],['fades',...t.map(e=>e[3]?[e[3].w,...e[3].p.map(q=>q.join(':')),...(e[3].b==null?[]:['@'+e[3].b])].join('|'):'-')]];
 const trackCsv=t=>trackLines(t).map(l=>l.join(',')).join('\n');
 const toCsv=()=>[...S.tracks.flatMap(trackLines),
- ...['knob','seed','view','lfo'].flatMap(g=>Object.entries(S[g]).map(([k,v])=>[k==='tracks'?'track_seed':g==='lfo'?'lfo_'+k:k,Math.round(v*100)/100])),['probe',S.probe],...(Object.keys(S.heights).length?[['heights',...Object.entries(S.heights).map(q=>q.join(':'))]]:[]),['share',...S.share],...S.tracks.flatMap((_,t)=>S.names[t]?[['name',t,S.names[t]]]:[]),...S.tracks.map((_,t)=>['painting',t,...S.grid[t]]),...S.tracks.flatMap((T,t)=>T.inject?[['inject',t,encodeURIComponent(JSON.stringify(T.inject))]]:[]),...BIN.map(b=>['single',...b]),...(S.editor?[['editor',encodeURIComponent(JSON.stringify(S.editor))]]:[])].map(l=>l.join(',')).join('\n');
+ ...['knob','seed','view','lfo'].flatMap(g=>Object.entries(S[g]).map(([k,v])=>[k==='tracks'?'track_seed':g==='lfo'?'lfo_'+k:k,Math.round(v*100)/100])),['probe',S.probe],...(Object.keys(S.heights).length?[['heights',...Object.entries(S.heights).map(q=>q.join(':'))]]:[]),['share',...S.share],['link',...S.link],...S.tracks.flatMap((_,t)=>S.names[t]?[['name',t,S.names[t]]]:[]),...S.tracks.map((_,t)=>['painting',t,...S.grid[t]]),...S.tracks.flatMap((T,t)=>T.inject?[['inject',t,encodeURIComponent(JSON.stringify(T.inject))]]:[]),...BIN.map(b=>['single',...b]),...(S.pack?[['pack',encodeURIComponent(JSON.stringify(S.pack))]]:[]),...(S.editor?[['editor',encodeURIComponent(JSON.stringify(S.editor))]]:[])].map(l=>l.join(',')).join('\n');
 const unit=v=>Math.min(1,Math.max(0,+v||0));
 function readFade(text){if(!text||text==='-')return[];const[w,...p]=text.split('|'),b=+(p.find(q=>q[0]==='@')||'').slice(1)||0,f={w:unit(w),p:p.filter(q=>q[0]!=='@').slice(0,6).map(q=>q.split(':').map(unit)).sort((a,b)=>a[0]-b[0])};
  if(p.some(q=>q[0]==='@'))f.b=Math.max(-.5,Math.min(.5,b));return[f]}
@@ -919,9 +1203,11 @@ function parse(text){
   let[key,...rest]=line.split(',').map(s=>s.trim()).filter(Boolean);if(!key)continue;
   if(key==='track_seed')key='tracks';
   if(key==='track_size'){key='track_scale';rest=[Math.min(100,Math.max(0,Math.round(100*Math.log((150+ +rest[0]*8)/30)/Math.log(20))))]}  /* older files */
-  if(key==='single'){if(rest[0]&&/^#[0-9a-f]{6}$/i.test(rest[1]))singles.push([rest[0],rest[1]]);continue}
+  if(key==='single'){if(rest[0]&&/^#[0-9a-f]{6}$/i.test(rest[1]))singles.push(rest.slice(0,3));continue}
+  if(key==='pack'){try{const q=JSON.parse(decodeURIComponent(rest[0]));if(q.use&&q.biomes)next.pack=q}catch{}continue}
   if(['add','add_size','dot_size','dot_rarity','nudge','dots','warp','warp_size','skip_sharp','wiggle'].includes(key))continue;  /* older files */
   if(key==='share'){rest.slice(0,8).forEach((v,i)=>next.share[i]=Math.min(30,Math.max(1,+v||10)));continue}
+  if(key==='link'){rest.slice(0,8).forEach((v,i)=>next.link[i]=Math.min(100,Math.max(0,+v||0)));continue}
   if(key==='compass_paint'||key==='painting'){const at=key==='painting'?+rest.shift():-1;  /* old files: one painting, goes on every tape */
    if(rest.length===144){const g=rest.map(v=>Math.min(.6,Math.max(-.6,+v||0)));if(at<0)next.grid=next.grid.map(()=>[...g]);else if(Number.isInteger(at)&&at<8)next.grid[at]=g}continue}
   if(key==='name'){const at=+rest.shift();if(at>=0&&at<8&&Number.isInteger(at))next.names[at]=rest.join(' ').slice(0,24);continue}
@@ -947,9 +1233,9 @@ function parse(text){
  if(next.knob.gate_on!==2){next.knob.gate_on=1;next.knob.gate||=40}  /* old skip saves become gate */
  return next;
 }
-function fromCsv(text){const next=parse(text);if(!next)return false;const{singles,...world}=next;S=world;cur=0;solo=-1;
- (singles.length?singles:S.tracks.flat()).forEach(stash);build();drawBin();changed();return true}
-function changed(){queueMicrotask(drawFade);if($('cell')&&typeof drawCell==='function'&&$('brush').open)queueMicrotask(drawCell);$('csv').value=toCsv();try{localStorage.setItem(KEY,toCsv())}catch{}redraw()}
+function fromCsv(text){const next=parse(text);if(!next)return false;const{singles,...world}=next;world.pack??=S.pack;S=world;cur=0;solo=-1;
+ (singles.length?singles:S.tracks.flat()).forEach(stash);autoLink();stashBiomes();build();drawBin();changed();return true}
+function changed(){queueMicrotask(stripes);queueMicrotask(drawFade);if($('cell')&&typeof drawCell==='function'&&$('brush').open)queueMicrotask(drawCell);$('csv').value=toCsv();try{localStorage.setItem(KEY,toCsv())}catch{}redraw()}
 
 /* ---- the spline editor, in its own frame. one spline per track name; S.editor travels with the tapes ---- */
 let swFor=null;
@@ -1023,26 +1309,31 @@ $('phex').onfocus=function(){this.select()};
 $('paint').onpointerdown=function(e){const b=this.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)this.close('ok')};
 $('paint').onclose=function(){if(this.returnValue!=='ok'){inked[1]=before;chip.style.background=before}else{stash(inked);drawBin()}changed()};
 /* ---- singles bin ---- */
-function stash([name,color]){if(name&&name!=='new'&&!BIN.some(b=>b[0]===name&&b[1]===color))BIN.push([name,color])}
+function stash([name,color,id]){if(typeof id!=='string')id=null;  /* a track's 4th slot is its fade, never a biome */
+ if(name&&name!=='new'&&!BIN.some(b=>id?b[2]===id:!b[2]&&b[0]===name&&b[1]===color))BIN.push(id?[name,color,id]:[name,color])}
 function drawBin(){
  $('crate').replaceChildren(...BIN.map((b,i)=>{
-  const dot=el('i',{}),shaped=!!S.editor?.splines?.[b[0]],card=el('div',{className:'card single'+(shaped?'':' bare'),title:b[0]+(shaped?' · has a spline':' · name only, no spline yet'),onpointerdown(e){if(e.target.tagName!=='BUTTON'&&(e.pointerType==='mouse'||e.target.className==='grip'))pull(e,b)}},
+  const dot=el('i',{}),shaped=!!S.editor?.splines?.[b[0]],card=el('div',{className:'card single'+(b[2]?' biome':shaped?'':' bare'),title:b[2]?b[2]+' · biome from your pack. drop on a track to use it there, or between tracks for a new one':b[0]+(shaped?' · has a spline':' · name only, no spline yet'),onpointerdown(e){if(e.target.tagName!=='BUTTON'&&(e.pointerType==='mouse'||e.target.className==='grip'))pull(e,b)}},
    el('div',{className:'grip'}),dot,el('span',{textContent:b[0]}),el('button',{textContent:'×',title:'delete single',onclick(){BIN.splice(i,1);drawBin();changed()}}));
   dot.style.background=b[1];if(shaped)card.append(el('b',{textContent:'∿'}));return card}));
  if(!BIN.length)$('crate').append('name a track and it lands here');
 }
 /* drag a single out: a ghost follows the pointer, a lit bar marks the slot */
-function pull(e,[name,color]){
+function pull(e,[name,color,biome]){
  e.preventDefault();const box=$('tape'),slot=el('div',{className:'slot'}),ghost=el('div',{className:'ghost',textContent:name});ghost.style.borderColor=color;document.body.append(ghost);
- let at=-1;
+ let at=-1,aim=null;
  const move=v=>{ghost.style.left=v.clientX+8+'px';ghost.style.top=v.clientY+8+'px';
   const b=box.getBoundingClientRect(),over=b.height&&v.clientX>b.left-12&&v.clientX<b.right+12&&v.clientY>b.top-12&&v.clientY<b.bottom+12;
-  slot.remove();at=-1;if(!over||total()>=64)return;
+  slot.remove();at=-1;aim?.classList.remove('aim');aim=null;if(!over)return;
+  if(biome){aim=[...box.querySelectorAll('.ch')].find(c=>{const r=c.getBoundingClientRect(),q=r.width*.2;return v.clientX>r.left+q&&v.clientX<r.right-q});if(aim)return aim.classList.add('aim')}
+  if(total()>=64)return;
   box.scrollLeft+=v.clientX>b.right-48?12:v.clientX<b.left+24?-12:0;
   const all=[...box.querySelectorAll('.ch')];at=all.filter(c=>{const r=c.getBoundingClientRect();return v.clientX>r.left+r.width/2}).length;
   box.insertBefore(slot,all[at]||box.querySelector('.plus'))};
- const end=v=>{removeEventListener('pointermove',move);removeEventListener('pointerup',end);removeEventListener('pointercancel',end);ghost.remove();slot.remove();
-  if(v.type==='pointerup'&&at>=0){const i=at;rearrange(()=>S.tracks[cur].splice(i,0,[name,color,10]))}};
+ const end=v=>{removeEventListener('pointermove',move);removeEventListener('pointerup',end);removeEventListener('pointercancel',end);ghost.remove();slot.remove();aim?.classList.remove('aim');
+  if(v.type!=='pointerup')return;
+  if(aim){const t=S.tracks[cur][aim.dataset.i];S.pack.use[t[0]]=biome;build();changed();say(`${t[0]} is now ${biome}`)}
+  else if(at>=0){const i=at;if(biome)S.pack.use[name]=biome;rearrange(()=>S.tracks[cur].splice(i,0,[name,color,10]))}};
  addEventListener('pointermove',move);addEventListener('pointerup',end);addEventListener('pointercancel',end);move(e);
 }
 /* every floating box moves by its title, like the singles bin */
@@ -1058,10 +1349,10 @@ $('binbar').onpointerdown=function(e){if(e.target.tagName==='BUTTON')return;e.pr
  this.setPointerCapture(e.pointerId);this.onpointermove=v=>place(v.clientX-dx,v.clientY-dy);this.onpointerup=this.onpointercancel=()=>this.onpointermove=null};
 $('singles').onclick=()=>{const d=$('bin');d.open?d.close():d.show()};
 $('binx').onclick=()=>$('bin').close();
-function addTrack(t,painting=packCompass(),name=''){
+function addTrack(t,painting=packCompass(),name='',link=0){
  if(S.tracks.length>=8)return say('8 tapes max');
  if(total()+t.length>64)return say('playlist is full (64 tracks)');
- S.names[S.tracks.length]=name;S.grid[S.tracks.length]=[...painting];S.tracks.push(t);cur=S.tracks.length-1;build();changed();
+ S.names[S.tracks.length]=name;S.link[S.tracks.length]=link;S.grid[S.tracks.length]=[...painting];S.tracks.push(t);cur=S.tracks.length-1;build();changed();
 }
 const download=(filename,data)=>saver?saver(filename,data).then(()=>say('saved '+filename),()=>say('not saved')):say('saving is not available here');
 function fillProbe(){
@@ -1080,7 +1371,7 @@ function build(keepCards){
  $('playback').replaceChildren(knob('tape size',100,'track_scale'),
   flip('corridor','blobs',!!S.knob.blobs,d=>{S.knob.blobs=+d;build();changed()}),
   flip('noise','paint',!!S.knob.dial_paint,d=>{S.knob.dial_paint=+d;if(!d)$('brush').close();build();changed();if(d)openBrush()}),
-  flip('gate','wall',g===2,d=>{S.knob.gate_on=d?2:1;build();changed()},!S.knob.blobs),
+  flip('gate','wall',g===2,d=>{S.knob.gate_on=d?2:1;build();changed()}),
   g===2?knob('wall',100,'wall'):knob('gate',200,'gate'));
  const full=S.tracks.length>=8;
  if(keepCards)$('tabs').querySelectorAll('[data-t]').forEach(c=>c.classList.toggle('on',+c.dataset.t===cur));
@@ -1094,8 +1385,9 @@ function build(keepCards){
  $('tape').replaceChildren(...T.flatMap((t,i)=>{const c=el('div',{className:'card ch'},
   el('div',{className:'grip',title:'drag to reorder',onpointerdown:grab}),
   el('button',{className:'chip',title:'color',ariaLabel:t[0]+' color',onclick(){pick(t,this)}}),
-  el('input',{type:'text',value:t[0],title:t[0],onfocus(){this.was=t[0]},oninput(){t[0]=this.value.replace(/[,\n]/g,' ');this.title=t[0];fillProbe();changed()},
-   onchange(){if(this.was in S.heights)S.heights[t[0]]??=S.heights[this.was];if(S.editor?.splines?.[this.was])S.editor.splines[t[0]]??=structuredClone(S.editor.splines[this.was]);this.was=t[0];stash(t);drawBin();changed()}}),
+  el('input',{type:'text',value:t[0],title:t[0],style:`width:max(48px,${t[0].length+1}ch)`,onfocus(){this.was=t[0]},oninput(){t[0]=this.value.replace(/[,\n]/g,' ');this.title=t[0];this.style.width=`max(48px,${t[0].length+1}ch)`;fillProbe();changed()},
+   onchange(){if(this.was in S.heights)S.heights[t[0]]??=S.heights[this.was];if(S.editor?.splines?.[this.was])S.editor.splines[t[0]]??=structuredClone(S.editor.splines[this.was]);if(S.pack&&this.was in S.pack.use&&!(t[0]in S.pack.use))S.pack.use[t[0]]=S.pack.use[this.was];this.was=t[0];autoLink();stash(t);drawBin();build();changed()}}),
+  ...(S.pack?[el('button',{className:'bio',textContent:biomeOf(t[0])?bname(biomeOf(t[0])):'–',title:biomeOf(t[0])?`exports as ${biomeOf(t[0])} · click to unlink`:'placeholder biome. drag one here from the singles bin',onclick(){if(biomeOf(t[0])){S.pack.use[t[0]]=null;build();changed()}else{$('bin').open||$('bin').show()}}})]:[]),
   el('button',{className:'sp'+(S.editor?.splines?.[t[0]]?' on':''),textContent:'spline',title:'open the spline editor for this track',onclick(){openEditor(cur,i)}}),
   el('input',{type:'range',className:'fader',min:1,max:30,step:'any',value:t[2],ariaLabel:t[0]+' width',oninput(){t[2]=Math.round(this.value);changed()}}),
   el('div',{className:'r'},
@@ -1124,22 +1416,29 @@ function buildTapes(full){
    el('div',{className:'grip',title:'drag to reorder',onpointerdown:dragTape}),
    ...(S.knob.dial_paint?[el('button',{className:'art',textContent:'painting',title:"open this tape's painting",onclick(){pickTape(i);openBrush()}})]:[]),
    el('input',{type:'text',value:S.names[i],placeholder:`tape ${i+1}`,maxLength:24,ariaLabel:'tape name',oninput(){S.names[i]=this.value.replace(/[,\n]/g,' ');c.title=label(i);build(true);changed()}}),
-   share,el('span',{}),
+   el('div',{className:'stripe'}),share,el('span',{}),
+   ...(S.knob.blobs&&n>1?[knob('Blob Greed',100,i,S.link)]:[]),
    el('div',{className:'r'},btn('<','move left',()=>move(-1),!i),btn('×','remove tape',()=>removeTape(i),n<2),btn('>','move right',()=>move(1),i===n-1)),
-   el('div',{className:'r io'},btn('copy','duplicate this tape',()=>addTrack(structuredClone(S.tracks[i]),S.grid[i],S.names[i]),full),btn('save','save this tape on its own',()=>saveTape(i))),
+   el('div',{className:'r io'},btn('copy','duplicate this tape',()=>addTrack(structuredClone(S.tracks[i]),S.grid[i],S.names[i],S.link[i]),full),btn('save','save this tape on its own',()=>saveTape(i))),
    el('div',{className:'r'},el('button',{textContent:'solo',className:'solo',title:'show only this tape (the datapack follows)',ariaPressed:solo===i,disabled:n<2,onclick(){solo=solo===i?-1:i;pickTape(i);buildTapes(full);changed()}})));
   c.dataset.t=i;return c}),
-  el('div',{className:'card tc add'},btn('+','new tape, starting with the same first track',()=>addTrack([structuredClone(S.tracks[cur][0]),['new','#888888',10]]),full),btn('load','add a saved tape',()=>$('trackfile').click(),full)));
- pct();$('tabs').scrollLeft=at;
+  el('div',{className:'card tc add'},btn('+','new tape, starting with the same first track',()=>addTrack([structuredClone(S.tracks[cur][0]),['new','#888888',10]]),full),btn('upload','add a saved tape',()=>$('trackfile').click(),full)));
+ pct();stripes();$('tabs').scrollLeft=at;
 }
+/* folded tapes show a name and the colours of their tracks, by width */
+function stripes(){$('tabs').querySelectorAll('[data-t] .stripe').forEach((e,i)=>{const T=S.tracks[i];if(!T)return;const sum=T.reduce((a,t)=>a+t[2],0);let at=0;
+ e.style.background=`linear-gradient(90deg,${T.map(t=>`${t[1]} ${100*at/sum}% ${100*(at+=t[2])/sum}%`).join()})`})}
+function setFold(on){$('tabs').classList.toggle('folded',on);$('fold').setAttribute('aria-pressed',on);try{localStorage.setItem('cg_mixtape_fold',+on)}catch{}}
+$('fold').onclick=()=>setFold(!$('tabs').classList.contains('folded'));
+try{setFold(localStorage.getItem('cg_mixtape_fold')==='1')}catch{setFold(false)}
 function pickTape(i){if(i!==cur){cur=i;build(true);changed()}}
 function saveTape(i){const T=S.tracks[i],name=S.names[i];
- download(`tape_${(name||T[0][0]).replace(/[^\w -]/g,'_')}.csv`,trackCsv(T)+'\npainting,0,'+S.grid[i].join(',')+(name?'\nname,0,'+name:'')+(T.inject?'\ninject,0,'+encodeURIComponent(JSON.stringify(T.inject)):''))}
+ download(`tape_${(name||T[0][0]).replace(/[^\w -]/g,'_')}.csv`,trackCsv(T)+'\npainting,0,'+S.grid[i].join(',')+(name?'\nname,0,'+name:'')+'\nlink,'+S.link[i]+(T.inject?'\ninject,0,'+encodeURIComponent(JSON.stringify(T.inject)):''))}
 function removeTape(i){
  solo=-1;
  if(S.probe.startsWith('s.')){const j=+S.probe.slice(2);S.probe=j===i?'':'s.'+(j>i?j-1:j)}
  if(cur>i||cur===S.tracks.length-1)cur=Math.max(0,cur-1);
- rearrange(()=>{S.tracks.splice(i,1);S.share.splice(i,1);S.share.push(10);S.grid.splice(i,1);S.grid.push(packCompass());S.names.splice(i,1);S.names.push('');undo=null});
+ rearrange(()=>{S.tracks.splice(i,1);S.share.splice(i,1);S.share.push(10);S.link.splice(i,1);S.link.push(0);S.grid.splice(i,1);S.grid.push(packCompass());S.names.splice(i,1);S.names.push('');undo=null});
 }
 /* drag a card by its grip, order is read back on release */
 function dragTape(e){
@@ -1155,7 +1454,7 @@ function reorder(order){
  solo=-1;
  if(S.probe.startsWith('s.'))S.probe='s.'+order.indexOf(+S.probe.slice(2));
  cur=order.indexOf(cur);undo=null;
- rearrange(()=>{for(const k of['tracks','grid','share','names']){const a=S[k];S[k]=[...order.map(i=>a[i]),...a.slice(order.length)]}});
+ rearrange(()=>{for(const k of['tracks','grid','share','names','link']){const a=S[k];S[k]=[...order.map(i=>a[i]),...a.slice(order.length)]}});
 }
 $('probe').onchange=function(){S.probe=this.value;phase=0;build();changed()};
 $('rolls').append(...['map','tracks'].map(k=>el('button',{textContent:k==='tracks'?'tapes':k,onclick(){S.seed[k]=1+Math.random()*1e6|0;changed()}})));
@@ -1164,16 +1463,18 @@ $('open').onclick=()=>$('file').click();
 /* new world: a fresh start on new seeds. two presses, so one slip can't wipe the old one */
 let armed=0;const disarm=()=>{clearTimeout(armed);armed=0;$('fresh').textContent='new world'};
 $('fresh').onclick=()=>{if(!armed){$('fresh').textContent='wipe this one?';armed=setTimeout(disarm,3000);return}disarm();
- S=structuredClone(START);cur=0;solo=-1;for(const k of['map','tracks'])S.seed[k]=1+Math.random()*1e6|0;
- S.tracks.flat().forEach(stash);build();drawBin();changed();say('new world')};
+ const pack=S.pack;S=structuredClone(START);if(pack)S.pack={...pack,use:{}};cur=0;solo=-1;for(const k of['map','tracks'])S.seed[k]=1+Math.random()*1e6|0;
+ S.tracks.flat().forEach(stash);autoLink();stashBiomes();build();drawBin();changed();say('new world')};
 $('file').onchange=async function(){const f=this.files[0];if(f)say(fromCsv(await f.text())?'loaded '+f.name:'no names found');this.value=''};
-$('trackfile').onchange=async function(){const f=this.files[0];if(f){const p=parse(await f.text());if(p){addTrack(p.tracks[0],p.grid[0],p.names[0]);const own=(S.editor??={}).injects??={};for(const[t,v]of Object.entries(p.editor?.injects||{}))own[t]??=v;p.singles.forEach(stash);p.tracks[0].forEach(stash);drawBin();changed()}else say('no names found')}this.value=''};
+$('trackfile').onchange=async function(){const f=this.files[0];if(f){const p=parse(await f.text());if(p){addTrack(p.tracks[0],p.grid[0],p.names[0],p.link[0]);const own=(S.editor??={}).injects??={};for(const[t,v]of Object.entries(p.editor?.injects||{}))own[t]??=v;p.singles.forEach(stash);p.tracks[0].forEach(stash);drawBin();changed()}else say('no names found')}this.value=''};
+$('import').onclick=()=>$('packdir').click();
+$('packdir').onchange=async function(){if(this.files.length)await importPack([...this.files]);this.value=''};
 $('boxopen').onclick=()=>{$('boxmsg').textContent='';$('box').showModal()};
 $('boxx').onclick=()=>$('box').close();
 $('apply').onclick=()=>$('boxmsg').textContent=fromCsv($('csv').value)?'loaded':'no names found';
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('csv').value);$('boxmsg').textContent='copied'}catch{$('csv').select();$('boxmsg').textContent='selected, copy by hand'}};
 let saver=null;
-const enable=()=>{$('pack').hidden=$('save').hidden=false;$('pack').onclick=()=>download('cg_mixtape_datapack.zip',zip(packFiles()));$('save').onclick=()=>download('cg_terrain_mixtape.csv',toCsv())};
+const enable=()=>{$('pack').hidden=$('save').hidden=false;$('pack').onclick=()=>download(S.pack?'cg_mixtape_overlay.zip':'cg_mixtape_datapack.zip',zip(packFiles()));$('save').onclick=()=>download('cg_terrain_mixtape.csv',toCsv())};
 if(window.claude?.use)window.claude.use('downloads').then(d=>{if(d){saver=(filename,data)=>d.save({filename,data});enable()}});
 else{saver=async(filename,data)=>{const a=el('a',{href:URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:'text/csv'})),download:filename});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};enable()}  /* opened on its own */
 
@@ -1291,8 +1592,92 @@ cv.onpointermove=e=>{if(ruling){if(e.buttons&&ruler){ruler[1]=toMap(e);redraw()}
  else{S.view.x-=(now[0]-old[0])/S.view.zoom;S.view.y-=(now[1]-old[1])/S.view.zoom;redraw()}
  pts.set(e.pointerId,now)};
 cv.onpointerup=cv.onpointercancel=e=>{if(ruling)return;pts.delete(e.pointerId);changed();
- const x=e.clientX,y=e.clientY;if(e.type==='pointerup'&&downAt&&!pts.size&&Math.hypot(x-downAt[0],y-downAt[1])<5)requestAnimationFrame(()=>requestAnimationFrame(()=>hover(x,y)))};
+ const x=e.clientX,y=e.clientY;if(e.type==='pointerup'&&downAt&&!pts.size&&Math.hypot(x-downAt[0],y-downAt[1])<5)requestAnimationFrame(()=>requestAnimationFrame(()=>calc.arm?calcClick(x,y):hover(x,y)))};
 cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(Math.exp(-e.deltaY*.0015),e.clientX,e.clientY);changed()},{passive:false});
+
+/* ---- calculator: pick tracks off the map, measure them over a big offscreen sample of the world. tracks count by name ---- */
+const CN=1024,calc={a:null,b:null,arm:null};
+function sampleWorld(){
+ const k=live().k,bpu=perUnit(),across=30*20**(k.track_scale/100)*bpu;
+ const span=Math.max(12000,S.tracks.length>1&&solo<0?8*across:0,k.dial_paint?0:48*(128<<k.cell));  /* blocks */
+ paint();cv.width=cv.height=CN;gl.viewport(0,0,CN,CN);
+ gl.uniform2f(U.res,CN,CN);gl.uniform2f(U.cam,0,0);gl.uniform1f(U.zoom,CN*bpu/span);
+ const raw=new Uint8Array(CN*CN*4),ids=new Uint8Array(CN*CN);
+ gl.uniform1i(U.pick,1);gl.drawArrays(gl.TRIANGLES,0,3);gl.readPixels(0,0,CN,CN,gl.RGBA,gl.UNSIGNED_BYTE,raw);paint();
+ for(let i=0;i<ids.length;i++)ids[i]=raw[i*4];
+ const names=(solo>=0?[S.tracks[solo]]:S.tracks).flat().map(t=>t[0]);
+ return{ids,names,px:span/CN,span};
+}
+/* exact distance (pixels) from every cell to the nearest cell of the mask, and which cell that is */
+function nearest(mask){
+ const N=CN,d=new Float64Array(N*N),src=new Int32Array(N*N),f=new Float64Array(N),at=new Int32Array(N),v=new Int32Array(N),z=new Float64Array(N+1);
+ for(let i=0;i<N*N;i++){d[i]=mask[i]?0:1e12;src[i]=i}
+ for(const[line,step]of[[N,1],[1,N]])for(let n=0;n<N;n++){
+  for(let q=0;q<N;q++){const p=n*line+q*step;f[q]=d[p];at[q]=src[p]}
+  let k=0;v[0]=0;z[0]=-Infinity;z[1]=Infinity;
+  for(let q=1;q<N;q++){let s;while((s=(f[q]+q*q-f[v[k]]-v[k]*v[k])/(2*q-2*v[k]))<=z[k])k--;v[++k]=q;z[k]=s;z[k+1]=Infinity}
+  for(let q=0,j=0;q<N;q++){while(z[j+1]<q)j++;const p=n*line+q*step,w=v[j];d[p]=(q-w)*(q-w)+f[w];src[p]=at[w]}
+ }
+ for(let i=0;i<N*N;i++)d[i]=Math.sqrt(d[i]);
+ return{d,src};
+}
+function patchesOf(mask){
+ const N=CN,label=new Int32Array(N*N).fill(-1),todo=new Int32Array(N*N),list=[];
+ for(let s=0;s<N*N;s++){if(!mask[s]||label[s]>=0)continue;
+  const id=list.length,p={area:0,cut:false};list.push(p);label[s]=id;todo[0]=s;let n=1;
+  const go=q=>{if(mask[q]&&label[q]<0){label[q]=id;todo[n++]=q}};
+  while(n){const c=todo[--n],x=c%N,y=c/N|0;p.area++;if(!x||!y||x===N-1||y===N-1)p.cut=true;
+   if(x)go(c-1);if(x<N-1)go(c+1);if(y)go(c-N);if(y<N-1)go(c+N)}
+ }
+ return{label,list};
+}
+const quantile=(a,q)=>a.length?a.sort((x,y)=>x-y)[Math.min(a.length-1,a.length*q|0)]:null;
+const inner=i=>{const x=i%CN,y=i/CN|0,m=CN>>3;return x>=m&&x<CN-m&&y>=m&&y<CN-m};  /* the rim is skipped: its nearest one may be off the sample */
+const blocks=v=>v===null?'?':(+v.toPrecision(2)).toLocaleString('en-US')+' blocks';
+const percent=v=>v>0&&v<.001?'under 0.1%':(100*v).toFixed(v<.1?1:0)+'%';
+const maskOf=(w,name)=>{const want=w.names.map(n=>n===name),m=new Uint8Array(CN*CN);let n=0;for(let i=0;i<m.length;i++)if(want[w.ids[i]]){m[i]=1;n++}return{m,n}};
+function howCommon(name){
+ const w=sampleWorld(),{m,n}=maskOf(w,name);
+ if(!n)return`${name} never showed up in the sample`;
+ const{label,list}=patchesOf(m),{d,src}=nearest(m),N=CN,gap=list.map(()=>Infinity),touch={};let edges=0;
+ for(let i=0;i<N*N;i++)for(const j of[i%N<N-1?i+1:-1,i<N*N-N?i+N:-1]){if(j<0)continue;
+  const a=label[src[i]],b=label[src[j]];
+  if(a!==b){const g=d[i]+d[j]+1;gap[a]=Math.min(gap[a],g);gap[b]=Math.min(gap[b],g)}
+  if(m[i]!==m[j]){const o=w.names[w.ids[m[i]?j:i]];touch[o]=(touch[o]||0)+1;edges++}}
+ const real=list.map((p,i)=>i).filter(i=>list[i].area>3),whole=real.filter(i=>!list[i].cut);
+ const size=quantile(whole.map(i=>2*Math.sqrt(list[i].area/Math.PI)*w.px),.5),away=quantile(real.map(i=>gap[i]).filter(isFinite).map(g=>g*w.px),.5);
+ const far=[];for(let i=0;i<N*N;i+=7)if(inner(i))far.push(d[i]*w.px);
+ const next=Object.entries(touch).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([o,c])=>`${o} ${percent(c/edges)}`);
+ return[`${name}: ${percent(n/(N*N))} of the world`,
+  `typical patch: ${size===null?'runs past the sample (a network)':blocks(size)+' across'}`,
+  `gap to the next patch: ${away===null?'only one patch':blocks(away)}`,
+  `from a random spot, nearest one: ${blocks(quantile(far,.5))} (1 in 10 spots: over ${blocks(quantile(far,.9))})`,
+  `borders mostly: ${next.join(', ')||'nothing'}`].join('\n');
+}
+function howFar(A,B){
+ const w=sampleWorld(),a=maskOf(w,A),b=maskOf(w,B);
+ if(!a.n||!b.n)return`${a.n?B:A} never showed up in the sample`;
+ const way=(from,to,x,y)=>{const{d}=nearest(to),{label,list}=patchesOf(from),all=[],best=list.map(()=>Infinity);
+  for(let i=0;i<d.length;i++){if(!from[i]||!inner(i))continue;all.push(d[i]*w.px);best[label[i]]=Math.min(best[label[i]],d[i])}
+  const near=best.filter((v,i)=>isFinite(v)&&list[i].area>3),touching=near.filter(v=>v<1.5).length;
+  return[`standing in ${x}, nearest ${y}: ${blocks(quantile(all,.5))} (1 in 10: over ${blocks(quantile(all,.9))})`,`${x} patches that touch ${y}: ${near.length?percent(touching/near.length):'?'}`]};
+ return[...way(a.m,b.m,A,B),'',...way(b.m,a.m,B,A)].join('\n');
+}
+function drawCalc(){
+ const{a,b,arm}=calc;
+ for(const k of['a','b']){$('pick'+k).setAttribute('aria-pressed',arm===k);$('got'+k).textContent=arm===k?'click the map…':calc[k]||'–'}
+ $('calcfar').disabled=!(a&&b&&a!==b);$('calccommon').disabled=!((a||b)&&(!a||!b||a===b));
+}
+function calcRun(f){$('calcout').textContent='measuring…';requestAnimationFrame(()=>setTimeout(()=>{$('calcout').textContent=f()+'\n\nrough numbers, for the world as it is right now'}))}
+function calcClick(x,y){const hit=hover(x,y,true);unhover();if(!hit)return;calc[calc.arm]=S.tracks[hit[0]][hit[1]][0];calc.arm=null;drawCalc()}
+$('helpbtn').onclick=()=>{const d=$('help');d.open?d.close():d.show()};$('helpx').onclick=()=>$('help').close();
+$('calcbtn').onclick=()=>{const d=$('calc');if(d.open){d.close();calc.arm=null}else{d.show();drawCalc()}};
+$('calcx').onclick=()=>{$('calc').close();calc.arm=null};
+for(const k of['a','b'])$('pick'+k).onclick=()=>{calc.arm=calc.arm===k?null:k;drawCalc()};
+$('calcclear').onclick=()=>{calc.a=calc.b=calc.arm=null;$('calcout').textContent='';drawCalc()};
+$('calcfar').onclick=()=>calcRun(()=>howFar(calc.a,calc.b));
+$('calccommon').onclick=()=>calcRun(()=>howCommon(calc.a||calc.b));
+
 
 new ResizeObserver(redraw).observe($('view'));
 if(gl)initGl();else $('msg').textContent='this browser has no WebGL2, so the map cannot draw';
