@@ -1,12 +1,15 @@
 <style>a{font-weight:bold;}</style>
 
-<body style="">
+
+<title>Ugly Theme Generator</title>
+
+<body style="" onload="generate()">
 
 <div style="width:200px;border:1px solid black;float:left;margin:5px;" id='sidebar'>
 <h2>Ugly Theme Generator</h2>
  - <a href="#" onclick="generate()">generate theme</a><br>
-<br> - <a href="#">show source</a><br> 
-<br> - <a href="#">options menu</a>
+<br> - <a href="#">another link</a><br> 
+<br> - <a href="#">something else</a>
 <br>
 <br>other text saying something bla bla wow websites are so cool i love the internet
 <br><br><h3>Links</h3>
@@ -18,15 +21,18 @@
 </div>
 
 <div id="main" style="float:left;margin:5px;height:900px;width:800px;border:1px solid black;padding:15px;">
-<div id="header1" style='margin:auto;width:600px;text-align:center'><h1>Page Header</h1></div>
-Wow what a horrible shitty website this is, no real human could have picked out such a terrible theme and style could they?
+<div id="header1" style='margin:auto;width:600px;text-align:center'><h1><img class='headerimg' src='' style='display:hidden'>Page Header<img class='headerimg' src='' style='display:hidden'></h1></div>
+Wow what a horrible shitty website this is, no real human could have picked out such a terrible theme and style could they? It's still kinda fun, why not <a href="#" onclick="generate()">generate another one?</a>
 <br>
 <div id="header2" style='margin:auto;width:750px;'><h2>My Updates:</h2>
 <div id='contents1' style="width:90%;border: 1px solid black;padding:5px;height:60%;overflow-y:scroll;overflow-x:hidden;">
+	<img src='' id='contentimg3' style='display:none; float:right; margin:10px' >
 <h3>Title</h3>here, have some text in a little box or whatever.<br><br>
 <h3>Second thing title</h3>more text.<br><br>
-<h3>Oh Look, another Title</h3>This one has some longer text that is very pointless and just used for the purposes of demonstrating this very ugly disgusting style that is very bad that nobody would ever, ever, ever actually use because it is just such crap. I know you might think to yourself "they can't all be that bad maybe some of them are ok" but that is in fact where you are wrong, my friend, because try as you might to stumble across a useable style, i have taken many complicated leet hacker steps to prevent any of the styles from being good. Worse still, i have also compiled so many elements and parameters that this tool is capable of producing billions and billions of ugly styles, so many that they could all form an army and take over the world, turning it all into a poorly scripted static website that i programmed while i was taking a poop.<br><br>
-<h3>Enough about that, here's Placeholder Text</h3>weeeeee i love writing and being on the internet wow this is so fun.<br><br>
+
+<img src='' id='contentimg1' style='display:none; float:left; margin:10px' ><h3>Oh Look, another Title</h3>
+This one has some longer text that is very pointless and just used for the purposes of demonstrating this very ugly disgusting style that is very bad that nobody would ever, ever, ever actually use because it is just such crap. I know you might think to yourself "they can't all be that bad maybe some of them are ok" but that is in fact where you are wrong, my friend, because try as you might to stumble across a useable style, i have taken many complicated leet hacker steps to prevent any of the styles from being good. Worse still, i have also compiled so many elements and parameters that this tool is capable of producing billions and billions of ugly styles, so many that they could all form an army and take over the world, turning it all into a poorly scripted static website that i programmed while i was taking a poop.<br><br>
+<img src='' id='contentimg2' style='display:none; float:right; margin:10px' ><h3>Enough about that, here's Placeholder Text</h3>weeeeee i love writing and being on the internet wow this is so fun.<br><br>
 <h3>Title</h3>here, have some text in a little box or whatever.<br><br>
 
 <h3>As youw probably knowtissed</h3>the above passage was in fact a duplicate of the very first one. this is intentional.<br><br>
@@ -47,7 +53,33 @@ function randcolor2(){ return "#" + hexes[Math.floor(Math.random()*hexes.length)
 borderstyles=['double','solid','inset','outset','ridge','groove','solid','solid']
 
 
+
+
+
+
+
+function randheader(){ return "https://cgru.net/archive/webgraphix/"+Math.floor(Math.random()*70)+".gif"; }
+function randheader2(){ return "https://cgru.net/archive/webgraphix/imgz/"+Math.floor(Math.random()*99)+".gif"; }
+
+
 function generate(){
+
+	useimg = randheader();
+	
+	
+document.getElementById("contentimg1").style.display = "inline-block";
+document.getElementById("contentimg1").src = randheader2();
+	
+document.getElementById("contentimg2").style.display = "inline-block";
+document.getElementById("contentimg2").src = randheader2();
+	
+document.getElementById("contentimg3").style.display = "inline-block";
+document.getElementById("contentimg3").src = randheader2();
+	
+for(i=0; i < document.getElementsByClassName("headerimg").length; i++){
+document.getElementsByClassName("headerimg")[i].style.display = "visible";
+document.getElementsByClassName("headerimg")[i].src = useimg; }
+
 
 linkcolor=randcolor();
 h1color = randcolor();
